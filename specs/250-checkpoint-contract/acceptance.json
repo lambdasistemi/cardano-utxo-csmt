@@ -1,0 +1,516 @@
+{
+  "schema_version": 1,
+  "status": "draft-unverified",
+  "issue": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/250",
+  "issue_updated_at": "2026-10-13T10:33:27Z",
+  "issue_body_sha256": "248ba21219c9bf6f6dd90851219f638f8159477b41d4ef3431651b5f16aaf581",
+  "csmt_base": "f513705a94f5d089427a4eb0e00f6da0ee06ad2c",
+  "model_revision": "eddb716890d4ce1fd8d9d85e97ea2d8ff0e3c2a1",
+  "scope": "Documentation/source inventory and executable-case specification; no competing reference state machine and no implementation/conformance verdict",
+  "issue_acceptance": [
+    {
+      "criterion": "An exact-revision source inventory maps restoration, following, inverse/root capture, pruning, rollback, proof reads and storage transactions; it distinguishes block-count k, slot-based windows and service/read lifetime. Sparse-slot and restoration boundary examples are specified.",
+      "artifacts": [
+        "sources.json",
+        "correspondence.md",
+        "spec.md"
+      ],
+      "status": "source-inventory-prepared",
+      "accepted": false
+    },
+    {
+      "criterion": "The contract states network/slot/block-hash/scheme/root identity, advertised point availability, empty-tree behavior, atomic publication, missing-output versus missing-checkpoint refusal, active-reader retirement/rollback and restart-handle semantics. Unresolved behavioral choices are recorded for operator ruling, never chosen to fit code.",
+      "artifacts": [
+        "spec.md",
+        "acceptance.json"
+      ],
+      "status": "awaiting-behavior-rulings",
+      "accepted": false
+    },
+    {
+      "criterion": "A model correspondence table binds the contract to Lockness Session acquisition/read/abandonment and ledger/context checks at an exact revision. Any required model clarification/change is linked to an owning Lockness issue and accepted before dependent behavior; no competing model is silently created here.",
+      "artifacts": [
+        "correspondence.md"
+      ],
+      "status": "source-correspondence-prepared-model-clarifications-unresolved",
+      "accepted": false
+    },
+    {
+      "criterion": "An ownership/dependency map selects the existing generic package(s) for view/patch/recovery changes, creates or reuses narrowly scoped upstream implementation issues when needed, and links them to this milestone's adoption tickets. CSMT consumes generic code; upstream acquires no CSMT, MPFS or Singular production dependency.",
+      "artifacts": [
+        "ownership.md"
+      ],
+      "status": "ownership-selected-implementation-links-pending",
+      "accepted": false
+    },
+    {
+      "criterion": "A machine-readable experiment manifest fixes the target hardware/storage, starting-state/cache sizes, network parameters or chain seed, window/query/update matrix, numerical throughput/latency/memory/disk/recovery limits and measurement repetitions before candidate judgment. Missing agreed limits prevent the feasibility verdict.",
+      "artifacts": [
+        "experiment.json",
+        "measurements.md"
+      ],
+      "status": "awaiting-approved-envelope",
+      "accepted": false
+    },
+    {
+      "criterion": "A documented acceptance manifest covers each published checkpoint, rollover, rollback/replacement, reader races, crash boundaries and corruption controls. Reconcile #240/#244/#246 ownership without removing their separate asset/MPFS/HTTP promises.",
+      "artifacts": [
+        "acceptance.json",
+        "ownership.md"
+      ],
+      "status": "cases-specified-unverified",
+      "accepted": false
+    }
+  ],
+  "cases": [
+    {
+      "name": "each-published-checkpoint",
+      "story": "A reader chooses every advertised point, including tip, middle and oldest.",
+      "observe": "For each advertised identity compare exact outputs against an independently replayed reference; independently verify witness against catalogue/reference root.",
+      "expected": "Value, witness, point, network, scheme and root are one state.",
+      "negative_control": "Swap point/root or output byte; independent verifier must reject.",
+      "source_ids": [
+        "current-proof-read",
+        "model-ledger",
+        "model-context"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/257",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "query-cannot-move-follower",
+      "story": "A reader requests a present or missing view while the follower is paused.",
+      "observe": "Capture follower position, base generation and catalogue before/after query; try mutation via read API.",
+      "expected": "Queries leave movement state unchanged and mutation capability is unavailable.",
+      "negative_control": "Expose mutable runner through read API; capability/state control fails.",
+      "source_ids": [
+        "follower-capabilities",
+        "transaction-boundary"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/254",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "sparse-slots-and-fence-post",
+      "story": "A sparse chain reaches exactly the oldest boundary.",
+      "observe": "Use k=2 and points 10/30/100, then 101; inspect actual advertised full identities.",
+      "expected": "No fabricated slot points; exact inclusive/exclusive boundary follows approved ruling.",
+      "negative_control": "Prune by slot distance or advertise slot gaps; boundary check fails.",
+      "source_ids": [
+        "genesis-units",
+        "follower-pruning",
+        "slot-transition"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/252",
+      "required_ruling": "advertised-window-and-slot-transition",
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "restoration-first-publication",
+      "story": "The follower transitions from restoration into following.",
+      "observe": "Read before transition, after first following block, and during subsequent fill; compare catalogue with complete views.",
+      "expected": "Restoration progress is never advertised as a complete window; first publication and each fill boundary are exact.",
+      "negative_control": "Advertise restoration rows or a full nominal window after one block; reference reads fail.",
+      "source_ids": [
+        "follower-lifecycle",
+        "tree-recovery"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/252",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "rollover-and-reclamation",
+      "story": "The follower advances through at least three complete turnovers.",
+      "observe": "Read all surviving views while the stable base advances; measure retired bytes after approved grace.",
+      "expected": "All still-available views remain exact and retired backing is bounded.",
+      "negative_control": "Mix old base and new patch generation or never reclaim; correctness/resource control fails.",
+      "source_ids": [
+        "follower-pruning",
+        "tree-operations"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/259",
+      "required_ruling": "advertised-window-and-slot-transition",
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "rollback-and-equal-slot-replacement",
+      "story": "A branch is replaced with a new block at the same slot.",
+      "observe": "Rollback to retained full point; apply replacement suffix with different hash; read old and new identities.",
+      "expected": "Old suffix disappears; old hash is unavailable; new suffix matches independent state.",
+      "negative_control": "Compare only slot or keep old suffix catalogue; request-bound check fails.",
+      "source_ids": [
+        "follower-pruning",
+        "model-canonicality"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/257",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "missing-checkpoint-is-not-tip",
+      "story": "A caller names a nonexistent or pruned point.",
+      "observe": "Request absent identity while tip remains healthy; observe typed reason and unchanged follower.",
+      "expected": "Unavailable checkpoint at requested point, no substitution.",
+      "negative_control": "Fallback to tip; exact acquisition check fails.",
+      "source_ids": [
+        "model-sessions",
+        "current-proof-read"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/257",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "missing-output-is-not-missing-view",
+      "story": "A caller asks for a spent/absent output at a readable point.",
+      "observe": "Acquire view then query absent reference; compare with missing-view request.",
+      "expected": "Distinct missing-output result retaining requested identity; no invented cryptographic absence.",
+      "negative_control": "Return unavailable-view for absent output or successful exclusion without witness; outcome check fails.",
+      "source_ids": [
+        "model-types",
+        "current-proof-read"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/257",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "empty-tree",
+      "story": "A checkpoint has no outputs.",
+      "observe": "Start empty and delete last output; inspect root representation, catalogue and reads.",
+      "expected": "Apply approved empty-root/scheme rule, explicitly distinguish absence from unavailable proof-bearing view.",
+      "negative_control": "Invent zero hash or substitute previous nonempty root; compatibility/control check fails.",
+      "source_ids": [
+        "empty-root",
+        "model-types"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/252",
+      "required_ruling": "empty-commitment-and-scheme-name",
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "wrong-network-or-scheme",
+      "story": "A response has correct slot/hash on another network or an unsupported scheme.",
+      "observe": "Change network or scheme while keeping output/proof bytes.",
+      "expected": "Context check refuses evidence.",
+      "negative_control": "Remove context guard; wrong-context control becomes falsely successful.",
+      "source_ids": [
+        "model-context",
+        "commitment-context"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/258",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "hot-key-and-delete-reinsert",
+      "story": "The same key changes several times across retained points.",
+      "observe": "Query value/proof at each version and reference state, including delete and later recreation.",
+      "expected": "No stale output or node from another version.",
+      "negative_control": "Ignore one patch or skip one tree update; independent verifier fails.",
+      "source_ids": [
+        "inverse-root-capture",
+        "tree-recovery"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/252",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "read-versus-publication",
+      "story": "A query races a new publication.",
+      "observe": "Schedule before/after value/tree/catalogue commit and inspect result identity.",
+      "expected": "Old or new coherent state only.",
+      "negative_control": "Commit point separately from values/tree; mixed-state check fails.",
+      "source_ids": [
+        "transaction-boundary",
+        "storage-snapshot"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/254",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "read-versus-retirement",
+      "story": "An active reader overlaps oldest-point retirement.",
+      "observe": "Hold a read across logical retirement; record acquisition/capture/completion ordering and resource retention.",
+      "expected": "Successful completion or refusal follows approved lifetime rule, never logical extension or mixed state.",
+      "negative_control": "Reader retains logical availability forever; retirement/resource check fails.",
+      "source_ids": [
+        "model-sessions",
+        "storage-snapshot"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/255",
+      "required_ruling": "read-completion-on-retirement-or-abandonment",
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "read-versus-abandonment",
+      "story": "A read overlaps rollback of its selected point.",
+      "observe": "Record completion relative to abandonment; read again through same session.",
+      "expected": "Abandoned-session read refuses; in-flight result follows accepted linearization ruling.",
+      "negative_control": "Read active state after abandonment or rebind to replacement; model-bound control fails.",
+      "source_ids": [
+        "model-sessions",
+        "model-canonicality"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/256",
+      "required_ruling": "read-completion-on-retirement-or-abandonment",
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "cancel-and-exhaust-readers",
+      "story": "A caller cancels a held reader and then exceeds the approved reader count.",
+      "observe": "Hold/cancel handles, exhaust capacity; sample catalogue, follower lag and backing retention.",
+      "expected": "Bounded cancellation/retention; named resource refusal without checkpoint movement.",
+      "negative_control": "Leak cancelled handles or allow unlimited readers; resource check fails.",
+      "source_ids": [
+        "storage-snapshot",
+        "transaction-boundary"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/255",
+      "required_ruling": "numerical-envelope-and-host-reservation",
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "restart-handle",
+      "story": "A process restarts while a read handle exists.",
+      "observe": "Recover and use old token, then reacquire requested identity.",
+      "expected": "Approved handle rule; no silent token rebinding; fresh acquisition only from coherent recovered state.",
+      "negative_control": "Reuse old handle against new generation or current tip; identity check fails.",
+      "source_ids": [
+        "startup-recovery",
+        "tree-recovery"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/256",
+      "required_ruling": "restart-handles",
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "crash-before-data-commit",
+      "story": "The writer dies before its durable state commit.",
+      "observe": "Crash injection at the selected implementation boundary, reopen, compare reference state and catalogue.",
+      "expected": "Complete prior/new state or explicit recovery refusal; never partial success.",
+      "negative_control": "Publish catalogue before data; restart check observes mixed state.",
+      "source_ids": [
+        "transaction-boundary",
+        "tree-recovery"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/259",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "crash-after-data-before-advertisement",
+      "story": "The writer dies after durable data but before external advertisement.",
+      "observe": "Crash injection, reopen, inspect follower/tree/values/catalogue and resume.",
+      "expected": "Recovered publication is internally coherent, duplicate advertisement cannot rebind identity.",
+      "negative_control": "Resume from uncommitted point; reference and restart check fail.",
+      "source_ids": [
+        "follower-lifecycle",
+        "transaction-boundary"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/259",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "crash-during-base-advance-and-replay",
+      "story": "Replay/base advancement is interrupted.",
+      "observe": "Inject interruption at each actual journal/reclamation/publication boundary and reopen.",
+      "expected": "No missing live view, mixed generation or usable unrecovered handle.",
+      "negative_control": "Clear recovery marker early or reclaim live backing; recovery check fails.",
+      "source_ids": [
+        "tree-recovery",
+        "startup-recovery"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/259",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "corrupt-value-tree-or-catalogue",
+      "story": "Stored bytes or identity metadata are corrupted independently.",
+      "observe": "Mutate one value, node, root, point or branch record in isolated test DB; request affected view.",
+      "expected": "Refuse invalid evidence or fail independent verification; no authoritative empty success.",
+      "negative_control": "Suppress verification or silently default corrupted metadata; false-pass control fails.",
+      "source_ids": [
+        "model-ledger",
+        "tree-operations"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/259",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "existing-address-read-same-view",
+      "story": "An address query accompanies exact-output reads.",
+      "observe": "Compare existing address results and output/proof identity under one capability.",
+      "expected": "Same state; enumeration completeness is not inferred from inclusion.",
+      "negative_control": "Read address and proof in separate advancing snapshots; reference comparison fails.",
+      "source_ids": [
+        "current-proof-read",
+        "tree-operations"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/257",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "second-backend-and-composition",
+      "story": "A generic client supplies a minimal non-UTxO backend.",
+      "observe": "Run advance/rollback/read/recovery with second backend and caller-owned composed transaction.",
+      "expected": "Reuse without CSMT/MPFS/Singular production dependencies or hidden follower; no partial independently committed backend.",
+      "negative_control": "Commit one backend separately or add consumer interpretation upstream; composition/dependency check fails.",
+      "source_ids": [
+        "follower-capabilities",
+        "transaction-boundary"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/254",
+      "required_ruling": null,
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    },
+    {
+      "name": "full-window-costs",
+      "story": "A full-CSMT candidate runs on the declared shared-host reservation.",
+      "observe": "Measure all required experiment profiles with compaction, turnovers, above-cache state and repetitions.",
+      "expected": "All approved applicable limits pass at exact candidate; #253 owns verdict.",
+      "negative_control": "Exclude tree/maintenance or omit failed repetition; report completeness check fails.",
+      "source_ids": [
+        "tree-operations",
+        "follower-pruning"
+      ],
+      "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/253",
+      "required_ruling": "numerical-envelope-and-host-reservation",
+      "status": "unverified",
+      "execution_command": null,
+      "receipt": null,
+      "refusal_is_behavioral_pass": false
+    }
+  ],
+  "open_decisions": [
+    {
+      "name": "advertised-window-and-slot-transition",
+      "status": "unresolved",
+      "owner": "operator",
+      "recommended": "tip plus k predecessor blocks if readable; resolve current slot-distance transition separately"
+    },
+    {
+      "name": "read-completion-on-retirement-or-abandonment",
+      "status": "unresolved",
+      "owner": "operator-and-Lockness",
+      "recommended": "refuse once logically expired or abandoned at defined success linearization point"
+    },
+    {
+      "name": "restart-handles",
+      "status": "unresolved",
+      "owner": "operator",
+      "recommended": "invalidate process-local handles and require fresh acquisition after recovery"
+    },
+    {
+      "name": "empty-commitment-and-scheme-name",
+      "status": "unresolved",
+      "owner": "operator-and-commitment-model-owners",
+      "recommended": "no invented empty hash; refuse proof-bearing acquisition until compatible root exists; confirm scheme identifier"
+    },
+    {
+      "name": "numerical-envelope-and-host-reservation",
+      "status": "unresolved",
+      "owner": "operator",
+      "recommended": "approve or amend proposal and reserve resources before measurement"
+    },
+    {
+      "name": "upstream-implementation-records",
+      "status": "pending-feasibility",
+      "owner": "generic-package-owners",
+      "recommended": "file or reuse actual selected changes after ruling and GO; no speculative implementation issues"
+    }
+  ],
+  "required_receipt_fields": [
+    "candidate_revision",
+    "dependency_revisions",
+    "model_revision",
+    "approved_experiment_sha256",
+    "command",
+    "exit",
+    "duration_seconds",
+    "raw_evidence_path",
+    "raw_evidence_sha256",
+    "observations",
+    "negative_control_expected_failure",
+    "negative_control_observed_failure_reason"
+  ],
+  "enforcement": "Later owner binds runnable command at actual implementation interface; case descriptions or source grep cannot close behavior. Missing command/receipt remains unverified.",
+  "freeze_accepted": false,
+  "independent_audit": null,
+  "feasibility_verdict": null
+}
