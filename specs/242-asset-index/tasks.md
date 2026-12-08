@@ -1,8 +1,8 @@
 # Tasks — #242 asset tree
 
 ## Slice 1 — asset identity and controls
-- [ ] asset-identity-layout: asset identity, v1 key layout, extraction of assets from stored output bytes, with fixtures; key bytes computed from the triple alone pinned by a known-bytes fixture
-- [ ] address-golden-control: fixed UTxO set pins address root and inclusion proof bytes captured at the base
+- [X] asset-identity-layout: asset identity, v1 key layout, extraction of assets from stored output bytes, with fixtures; key bytes computed from the triple alone pinned by a known-bytes fixture
+- [X] address-golden-control: fixed UTxO set pins address root and inclusion proof bytes captured at the base
 
 ## Slice 2 — asset tree maintenance
 - [ ] asset-tree-column: asset tree column and family, cleared by database reset
