@@ -186,7 +186,7 @@
           2,
           10
         ],
-        "spacing": "evenly over the block-count window, captured after a block commit, released once more than one window behind the tip",
+        "spacing": "evenly over the block-count window; after each block commit, snapshots captured at least one window earlier are released first, then a snapshot is captured if the block is a capture block, so exactly the stated count is held at steady state",
         "note": "comparison profile, distinct from rollback depth k; not a publication policy"
       }
     },
