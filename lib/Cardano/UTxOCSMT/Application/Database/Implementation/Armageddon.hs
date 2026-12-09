@@ -89,6 +89,7 @@ cleanup (traceWith -> trace) runTransaction@RunTransaction{transact} armageddonP
     trace ArmageddonStarted
     cleanUpBatch runTransaction KVCol armageddonParams
     cleanUpBatch runTransaction CSMTCol armageddonParams
+    cleanUpBatch runTransaction AssetsCol armageddonParams
     fix $ \batch -> do
         more <-
             transact

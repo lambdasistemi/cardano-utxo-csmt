@@ -5,10 +5,10 @@
 - [X] address-golden-control: fixed UTxO set pins address root and inclusion proof bytes captured at the base
 
 ## Slice 2 — asset tree maintenance
-- [ ] asset-tree-column: asset tree column and family, cleared by database reset
-- [ ] asset-tree-follow-rollback: follow, inverse and rollback keep the asset tree equal to the live UTxO set in the same transaction
-- [ ] asset-tree-restore-replay: restoration and the transition to following build the same asset tree; crash in the transition converges
-- [ ] legacy-store-refused: a store written before the asset tree is refused with a re-sync error
+- [X] asset-tree-column: asset tree column and family, cleared by database reset
+- [X] asset-tree-follow-rollback: follow, inverse and rollback keep the asset tree equal to the live UTxO set in the same transaction
+- [X] asset-tree-restore-replay: restoration and the transition to following build the same asset tree; crash in the transition converges
+- [X] legacy-store-refused: a store written before the asset tree is refused with a re-sync error
 
 ## Slice 3 — asset query contract
 - [ ] asset-query-and-verify: query by asset and by policy with completeness proofs, pure verifier, negative controls, empty answers

@@ -171,6 +171,7 @@ library library
     Cardano.UTxOCSMT.Application.Database.Implementation.AppConfig
     Cardano.UTxOCSMT.Application.Database.Implementation.Armageddon
     Cardano.UTxOCSMT.Application.Database.Implementation.AssetKey
+    Cardano.UTxOCSMT.Application.Database.Implementation.AssetTree
     Cardano.UTxOCSMT.Application.Database.Implementation.Columns
     Cardano.UTxOCSMT.Application.Database.Implementation.CSMTCodecs
     Cardano.UTxOCSMT.Application.Database.Implementation.Query
@@ -356,8 +357,10 @@ test-suite database-tests
     , cardano-crypto-class
     , cardano-ledger-api
     , cardano-ledger-babbage
+    , cardano-ledger-binary
     , cardano-ledger-conway
     , cardano-ledger-core
+    , cardano-ledger-mary
     , cardano-slotting
     , cardano-utxo-csmt:application
     , cardano-utxo-csmt:http
@@ -397,7 +400,9 @@ test-suite database-tests
   main-is:            main.hs
   other-modules:
     Cardano.UTxOCSMT.Application.Database.AddressGoldenSpec
+    Cardano.UTxOCSMT.Application.Database.AssetTreeSpec
     Cardano.UTxOCSMT.Application.Database.E2ERunnerSpec
+    Cardano.UTxOCSMT.Application.Database.LegacyStoreSpec
     Cardano.UTxOCSMT.HTTP.ServerSpec
 
 test-suite cardano-utxo-csmt-integration-test

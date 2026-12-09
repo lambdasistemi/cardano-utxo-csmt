@@ -16,18 +16,11 @@ import Cardano.UTxOCSMT.Application.Database.Implementation.Query
     )
 import Cardano.UTxOCSMT.Application.Database.Implementation.Transaction
     ( CSMTContext (..)
-    , DbState (..)
-    , ReadyState (..)
     , RunTransaction (..)
     , mkCSMTOps
-    , openCSMTOps
     )
 import Cardano.UTxOCSMT.Application.Database.Interface
     ( WithSentinel (..)
-    )
-import Cardano.UTxOCSMT.Application.Database.RocksDB
-    ( newRunRocksDBTransaction
-    , newRunRocksDBTransactionUnguarded
     )
 import Cardano.UTxOCSMT.Application.Metrics
     ( MetricsEvent (..)
@@ -45,10 +38,10 @@ import Cardano.UTxOCSMT.Application.Run.Application
     )
 import Cardano.UTxOCSMT.Application.Run.Config
     ( armageddonParams
+    , assetTreeOps
     , context
     , decodePoint
     , encodePoint
-    , prisms
     , slotHash
     , withRocksDB
     )
@@ -61,6 +54,7 @@ import Cardano.UTxOCSMT.Application.Run.Query
     )
 import Cardano.UTxOCSMT.Application.Run.Setup
     ( SetupResult (..)
+    , openStore
     , setupDB
     )
 import Cardano.UTxOCSMT.Application.Run.Traces
@@ -75,7 +69,6 @@ import ChainFollower.Runner (Phase (..), readCheckpoint)
 import Control.Concurrent.Async (async, link)
 import Control.Concurrent.STM (newTVarIO)
 import Control.Exception (SomeException, catch, displayException)
-import Control.Lens (iso)
 import Control.Monad ((<=<))
 import Control.Tracer
     ( Contravariant (..)
@@ -83,7 +76,6 @@ import Control.Tracer
     , nullTracer
     , traceWith
     )
-import Data.ByteString.Lazy qualified as BL
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.Time.Clock (diffUTCTime)
 import Data.Tracer.Fold (foldTracer)
@@ -184,41 +176,10 @@ main = withUtf8 $ do
             $ flip runDocsServer apiPort
         trace Boot
         withRocksDB dbPath $ \db -> do
-            -- Create runner first (no logging)
+            -- Open the store: crash recovery, then the KVOnly ops
+            (runner, kvOnlyOps) <- openStore tracer db
             let CSMTContext{fromKV = fkv, hashing = h} = context
                 ops = mkCSMTOps fkv h
-            runner <-
-                newRunRocksDBTransaction
-                    db
-                    prisms
-            let unguardedRunner =
-                    newRunRocksDBTransactionUnguarded
-                        db
-                        prisms
-            -- Open ops with crash recovery
-            dbState <-
-                openCSMTOps
-                    4
-                    1000
-                    (iso BL.toStrict BL.fromStrict)
-                    fkv
-                    h
-                    (transact runner)
-                    (transact unguardedRunner)
-                    (trace . JournalReplay)
-            -- Resolve DbState: recover if crashed, then
-            -- extract KVOnly ops
-            let resolve (NeedsRecovery recover) = do
-                    trace DbNeedsRecovery
-                    st <- recover
-                    trace DbRecoveryDone
-                    resolve st
-                resolve (Ready (ChooseKVOnly kvOps)) = do
-                    trace DbReadyKVOnly
-                    pure kvOps
-                resolve (Ready (ChooseFull _)) =
-                    fail "openCSMTOps: unexpected ChooseFull"
-            kvOnlyOps <- resolve dbState
 
             let getReadyResponse =
                     mkReadyResponse (syncThreshold options)
@@ -261,7 +222,12 @@ main = withUtf8 $ do
                     backendEventToPhase ReplayCompleted =
                         SyncPhaseEvent Following
                 backendInit =
-                    createBackend backendTracer nullTracer kvOnlyOps slotHash
+                    createBackend
+                        backendTracer
+                        nullTracer
+                        kvOnlyOps
+                        assetTreeOps
+                        slotHash
 
             -- Start in restoration — Runner transitions
             -- to following when atTip=True

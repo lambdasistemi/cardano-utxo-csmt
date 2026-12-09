@@ -3,6 +3,7 @@ module Cardano.UTxOCSMT.Application.Run.Config
     , config
     , armageddonParams
     , context
+    , assetTreeOps
     , prisms
     , slotHash
     , encodePoint
@@ -39,8 +40,14 @@ import Cardano.Ledger.Core (compactAddrTxOutL)
 import Cardano.UTxOCSMT.Application.Database.Implementation.Armageddon
     ( ArmageddonParams (..)
     )
+import Cardano.UTxOCSMT.Application.Database.Implementation.AssetTree
+    ( AssetTreeOps
+    , LegacyStoreRefused (..)
+    , mkAssetTreeOps
+    )
 import Cardano.UTxOCSMT.Application.Database.Implementation.Columns
-    ( Prisms (..)
+    ( Columns
+    , Prisms (..)
     )
 import Cardano.UTxOCSMT.Application.Database.Implementation.Transaction
     ( CSMTContext (..)
@@ -50,6 +57,7 @@ import Codec.CBOR.Decoding qualified as CBOR
 import Codec.CBOR.Encoding qualified as CBOR
 import Codec.CBOR.Read qualified as CBOR
 import Codec.CBOR.Write qualified as CBOR
+import Control.Exception (IOException, catch, throwIO)
 import Control.Lens
     ( Prism'
     , lazy
@@ -64,8 +72,13 @@ import Data.ByteString (StrictByteString)
 import Data.ByteString.Lazy (LazyByteString)
 import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Short (fromShort, toShort)
+import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.List (isInfixOf)
+import Database.KV.Transaction (Transaction)
 import Database.RocksDB
-    ( Config (..)
+    ( BatchOp
+    , ColumnFamily
+    , Config (..)
     , DB
     , withDBCF
     )
@@ -79,7 +92,7 @@ import Ouroboros.Network.Point qualified as Network
 
 {- | Open a RocksDB database with the required column families.
 
-The database uses six column families:
+The database uses seven column families:
 
   * @kv@ - Key-value store for UTxO data
   * @csmt@ - Compact Sparse Merkle Tree nodes
@@ -87,6 +100,7 @@ The database uses six column families:
   * @journal@ - Journal entries for KVOnly mode replay
   * @metrics@ - Journal size counter
   * @rollbacks@ - Rollback points for chain reorganizations
+  * @assets@ - Asset tree nodes (asset key layout v1)
 -}
 withRocksDB
     :: FilePath
@@ -94,7 +108,8 @@ withRocksDB
     -> (DB -> IO b)
     -- ^ Action to run with the database handle
     -> IO b
-withRocksDB path = do
+withRocksDB path action = do
+    opened <- newIORef False
     withDBCF
         path
         config
@@ -104,7 +119,20 @@ withRocksDB path = do
         , ("journal", config)
         , ("metrics", config)
         , ("rollbacks", config)
+        , ("assets", config)
         ]
+        (\db -> writeIORef opened True >> action db)
+        `catch` \e -> do
+            wasOpen <- readIORef opened
+            -- A store written before the asset tree has no @assets@
+            -- family and RocksDB refuses to open it with that name.
+            if not wasOpen && missingAssets e
+                then throwIO LegacyStoreRefused
+                else throwIO e
+  where
+    missingAssets :: IOException -> Bool
+    missingAssets e =
+        "Column family not found: assets" `isInfixOf` show e
 
 {- | Default RocksDB configuration.
 
@@ -292,3 +320,23 @@ encodePoint = review (slotP prisms)
 -- | Decode a ByteString to Point for config storage
 decodePoint :: StrictByteString -> Maybe Point
 decodePoint = preview (slotP prisms)
+
+{- | Asset tree maintenance for the production store, built from the
+address 'context' so that asset leaf keys and values agree with it.
+-}
+assetTreeOps
+    :: AssetTreeOps
+        ( Transaction
+            IO
+            ColumnFamily
+            (Columns Point Hash LazyByteString LazyByteString)
+            BatchOp
+        )
+        LazyByteString
+        LazyByteString
+        Hash
+assetTreeOps =
+    mkAssetTreeOps
+        (fromKV context)
+        (hashing context)
+        BL.toStrict
