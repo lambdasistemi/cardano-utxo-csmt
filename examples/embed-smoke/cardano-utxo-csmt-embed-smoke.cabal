@@ -56,14 +56,12 @@ library
   build-depends:
     , base                                     <5
     , bytestring
-    , cardano-ledger-core
     , cardano-utxo-csmt:application
     , cardano-utxo-csmt:library
     , chain-follower
     , contra-tracer
     , lens
     , mts:csmt
-    , ouroboros-network:api
     , rocksdb-haskell-jprupp
     , rocksdb-kv-transactions:kv-transactions
     , serialise
@@ -96,7 +94,6 @@ test-suite embed-smoke-test
     , hspec
     , mts:csmt
     , mts:csmt-verify
-    , ouroboros-network:api
     , rocksdb-haskell-jprupp
     , rocksdb-kv-transactions:kv-transactions
     , serialise

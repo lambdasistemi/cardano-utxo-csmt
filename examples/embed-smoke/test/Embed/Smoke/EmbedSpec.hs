@@ -67,7 +67,6 @@ import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.Maybe (isJust)
 import Embed.Smoke
     ( AddressReads (..)
-    , SmokeBlock
     , SmokePhase
     , SmokeStore
     , SmokeTransaction

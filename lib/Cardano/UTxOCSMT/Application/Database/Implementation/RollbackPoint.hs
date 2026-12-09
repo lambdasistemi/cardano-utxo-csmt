@@ -23,6 +23,7 @@ module Cardano.UTxOCSMT.Application.Database.Implementation.RollbackPoint
       -- * Serialization
     , rollbackPointPrism
     , rollbackListPrism
+    , embeddedRollbackPrism
     , withSentinelPrism
     )
 where
@@ -370,3 +371,72 @@ pattern UTxOListRP h ops mr <-
                 { rpInverses = [ops]
                 , rpMeta = Just (h, mr)
                 }
+
+{- | Prism for the rollback record of an embedded block: the record of
+'rollbackListPrism' for the UTxO inverses, followed by one serialized
+inverse of the caller per block.
+-}
+embeddedRollbackPrism
+    :: forall hash key value inv
+     . Prism' ByteString hash
+    -> Prism' ByteString key
+    -> Prism' ByteString value
+    -> Prism' ByteString inv
+    -> Prism'
+        ByteString
+        ( RP.RollbackPoint
+            ([Operation key value], inv)
+            (Meta hash)
+        )
+embeddedRollbackPrism hashPrism keyPrism valuePrism invPrism =
+    prism' encode decode
+  where
+    utxoPrism
+        :: Prism'
+            ByteString
+            (RP.RollbackPoint [Operation key value] (Meta hash))
+    utxoPrism = rollbackListPrism hashPrism keyPrism valuePrism
+
+    encode
+        :: RP.RollbackPoint ([Operation key value], inv) (Meta hash)
+        -> ByteString
+    encode RP.RollbackPoint{rpInverses, rpMeta} =
+        encodeCBOR
+            $ CBOR.encodeListLen 2
+                <> CBOR.encodeBytes
+                    ( review
+                        utxoPrism
+                        RP.RollbackPoint
+                            { rpInverses = fst <$> rpInverses
+                            , rpMeta
+                            }
+                    )
+                <> CBOR.encodeListLen
+                    (fromIntegral $ length rpInverses)
+                <> foldMap (encodeReview invPrism . snd) rpInverses
+
+    decode
+        :: ByteString
+        -> Maybe
+            ( RP.RollbackPoint
+                ([Operation key value], inv)
+                (Meta hash)
+            )
+    decode = decodeCBOR $ do
+        _ <- CBOR.decodeListLen
+        utxoBytes <- CBOR.decodeBytes
+        RP.RollbackPoint{rpInverses = utxoInverses, rpMeta} <-
+            maybe
+                (fail "embeddedRollbackPrism: UTxO record")
+                pure
+                (preview utxoPrism utxoBytes)
+        callerCount <- CBOR.decodeListLen
+        callerInverses <-
+            replicateM callerCount (decodePreview invPrism)
+        pairs <- case (utxoInverses, callerInverses) of
+            (_, []) -> pure []
+            ([ops], [c]) -> pure [(ops, c)]
+            _ ->
+                fail
+                    "embeddedRollbackPrism: mismatched inverses"
+        pure RP.RollbackPoint{rpInverses = pairs, rpMeta}

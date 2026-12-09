@@ -222,6 +222,7 @@ library library
     , containers
     , contra-tracer
     , contra-tracer-contrib
+    , dependent-map
     , exceptions
     , foldl
     , io-classes:strict-stm

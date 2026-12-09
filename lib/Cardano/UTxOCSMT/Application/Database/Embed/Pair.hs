@@ -11,7 +11,11 @@ module Cardano.UTxOCSMT.Application.Database.Embed.Pair
     )
 where
 
-import ChainFollower.Backend (Init)
+import ChainFollower.Backend
+    ( Following (..)
+    , Init (..)
+    , Restoring (..)
+    )
 
 {- | Pair two backends that share one transaction monad.
 
@@ -28,4 +32,36 @@ pairInit
     -> Init m t blockL invL meta
     -> Init m t blockR invR metaR
     -> Init m t block (invL, invR) meta
-pairInit _ _ _ _ = error "pairInit: not implemented"
+pairInit projectL projectR left right =
+    Init
+        { start = do
+            l <- start left
+            r <- start right
+            pure (restoringOf l r)
+        }
+  where
+    restoringOf l r =
+        Restoring
+            { restore = \block -> do
+                l' <- restore l (projectL block)
+                r' <- restore r (projectR block)
+                pure (restoringOf l' r')
+            , toFollowing = do
+                l' <- toFollowing l
+                r' <- toFollowing r
+                pure (followingOf l' r')
+            }
+    followingOf l r =
+        Following
+            { follow = \block -> do
+                (invL, meta, l') <- follow l (projectL block)
+                (invR, _, r') <- follow r (projectR block)
+                pure ((invL, invR), meta, followingOf l' r')
+            , toRestoring = do
+                l' <- toRestoring l
+                r' <- toRestoring r
+                pure (restoringOf l' r')
+            , applyInverse = \(invL, invR) -> do
+                applyInverse r invR
+                applyInverse l invL
+            }

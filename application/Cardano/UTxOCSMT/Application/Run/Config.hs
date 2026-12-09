@@ -109,19 +109,33 @@ withRocksDB
     -> (DB -> IO b)
     -- ^ Action to run with the database handle
     -> IO b
-withRocksDB path action = do
+withRocksDB path = withRocksDBFamilies path []
+
+{- | Open the same database with further column families after the
+seven of 'withRocksDB', for a store that embeds this one.
+-}
+withRocksDBFamilies
+    :: FilePath
+    -- ^ Path to the database directory
+    -> [String]
+    -- ^ Names of the further families, in column order
+    -> (DB -> IO b)
+    -> IO b
+withRocksDBFamilies path further action = do
     opened <- newIORef False
     withDBCF
         path
         config
-        [ ("kv", config)
-        , ("csmt", config)
-        , ("config", config)
-        , ("journal", config)
-        , ("metrics", config)
-        , ("rollbacks", config)
-        , ("assets", config)
-        ]
+        ( [ ("kv", config)
+          , ("csmt", config)
+          , ("config", config)
+          , ("journal", config)
+          , ("metrics", config)
+          , ("rollbacks", config)
+          , ("assets", config)
+          ]
+            <> [(name, config) | name <- further]
+        )
         (\db -> writeIORef opened True >> action db)
         `catch` \e -> do
             wasOpen <- readIORef opened
@@ -134,18 +148,6 @@ withRocksDB path action = do
     missingAssets :: IOException -> Bool
     missingAssets e =
         "Column family not found: assets" `isInfixOf` show e
-
-{- | Open the same database with further column families after the
-seven of 'withRocksDB', for a store that embeds this one.
--}
-withRocksDBFamilies
-    :: FilePath
-    -- ^ Path to the database directory
-    -> [String]
-    -- ^ Names of the further families, in column order
-    -> (DB -> IO b)
-    -> IO b
-withRocksDBFamilies _ _ _ = error "withRocksDBFamilies: not implemented"
 
 {- | Default RocksDB configuration.
 

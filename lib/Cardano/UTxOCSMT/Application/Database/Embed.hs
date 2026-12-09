@@ -36,44 +36,69 @@ module Cardano.UTxOCSMT.Application.Database.Embed
     )
 where
 
-import CSMT.MTS (Ops, ReplayEvent)
+import CSMT.MTS
+    ( DbState (..)
+    , Ops
+    , ReadyState (..)
+    , ReplayEvent
+    )
 import Cardano.UTxOCSMT.Application.Database.Backend
     ( BackendEvent
     , MutationEvent
+    , createBackend
     )
+import Cardano.UTxOCSMT.Application.Database.Embed.Pair (pairInit)
 import Cardano.UTxOCSMT.Application.Database.Implementation.AssetTree
     ( AssetTreeOps
     )
 import Cardano.UTxOCSMT.Application.Database.Implementation.Columns
     ( Columns
-    , Prisms
+    , Prisms (..)
+    , codecs
     )
 import Cardano.UTxOCSMT.Application.Database.Implementation.RollbackPoint
     ( Meta
-    , RollbackPoint
+    , embeddedRollbackPrism
+    , withSentinelPrism
     )
 import Cardano.UTxOCSMT.Application.Database.Implementation.Transaction
-    ( CSMTContext
+    ( CSMTContext (..)
+    , openCSMTOps
     )
 import Cardano.UTxOCSMT.Application.Database.Interface
     ( Operation
-    , WithSentinel
+    , WithSentinel (..)
     )
-import ChainFollower.Backend (Init)
+import ChainFollower.Backend
+    ( Following (..)
+    , Init (..)
+    , Restoring (..)
+    , liftInit
+    )
 import ChainFollower.Rollbacks.Column (RollbackKV)
+import ChainFollower.Rollbacks.Store qualified as Store
 import Control.Lens (Iso', Prism', type (:~:) (Refl))
+import Control.Monad (when)
 import Control.Monad.IO.Class (MonadIO)
-import Control.Tracer (Tracer)
+import Control.Tracer (Tracer, traceWith)
 import Data.ByteString (ByteString)
+import Data.Dependent.Map qualified as DMap
+import Data.Maybe (isNothing)
+import Database.KV.Database (mkColumns)
+import Database.KV.RocksDB (mkRocksDBDatabase)
 import Database.KV.Transaction
-    ( Codecs
+    ( Codecs (..)
     , DMap
+    , DSum ((:=>))
     , GCompare (..)
     , GEq (..)
     , GOrdering (..)
     , Transaction
+    , fromList
+    , mapColumns
     )
-import Database.RocksDB (BatchOp, ColumnFamily, DB)
+import Database.KV.Transaction qualified as L
+import Database.RocksDB (BatchOp, ColumnFamily, DB (..))
 import MTS.Interface qualified as MTS (Mode (..))
 import Ouroboros.Consensus.Cardano.CanHardFork ()
 
@@ -145,25 +170,31 @@ embeddedCodecs
     -> DMap ext Codecs
     -- ^ The caller's columns
     -> DMap (EmbeddedColumns ext inv slot hash key value) Codecs
-embeddedCodecs _ _ _ = error "embeddedCodecs: not implemented"
-
--- | Serialization of the rollback record of one embedded block.
-embeddedRollbackPrism
-    :: Prism' ByteString hash
-    -> Prism' ByteString key
-    -> Prism' ByteString value
-    -> Prism' ByteString inv
-    -> Prism'
-        ByteString
-        (RollbackPoint (EmbeddedInverse key value inv) (Meta hash))
-embeddedRollbackPrism _ _ _ _ =
-    error "embeddedRollbackPrism: not implemented"
+embeddedCodecs prisms'@Prisms{slotP, hashP, keyP, valueP} invP callerCodecs =
+    fromList
+        ( (utxoEntry <$> DMap.toList (codecs prisms'))
+            <> (callerEntry <$> DMap.toList callerCodecs)
+            <> [ EmbeddedRollbacks
+                    :=> Codecs
+                        { keyCodec = withSentinelPrism slotP
+                        , valueCodec =
+                            embeddedRollbackPrism
+                                hashP
+                                keyP
+                                valueP
+                                invP
+                        }
+               ]
+        )
+  where
+    utxoEntry (k :=> c) = InUtxo k :=> c
+    callerEntry (k :=> c) = InCaller k :=> c
 
 {- | Names of the column families that follow the service's, in order:
 the caller's, then the embedded rollbacks.
 -}
 embeddedFamilies :: [String] -> [String]
-embeddedFamilies _ = error "embeddedFamilies: not implemented"
+embeddedFamilies callerFamilies = callerFamilies <> ["embedded-rollbacks"]
 
 -- | One block: what the UTxO part and what the caller's part receive.
 data EmbeddedBlock slot key value block = EmbeddedBlock
@@ -212,11 +243,37 @@ embeddedBackend
         (EmbeddedBlock slot key value block)
         (EmbeddedInverse key value inv)
         (Meta hash)
-embeddedBackend _ _ _ _ _ _ = error "embeddedBackend: not implemented"
+embeddedBackend backendTracer mutationTracer ops assetOps slotHash caller =
+    pairInit
+        ( \EmbeddedBlock{embeddedSlot, embeddedOperations} ->
+            (embeddedSlot, embeddedOperations)
+        )
+        embeddedPayload
+        ( liftInit (mapColumns InUtxo)
+            $ createBackend
+                backendTracer
+                mutationTracer
+                ops
+                assetOps
+                slotHash
+        )
+        (liftInit (mapColumns InCaller) caller)
 
 -- | A caller backend that writes nothing: the store has no caller columns.
 idleBackend :: (Monad m, Monad t) => Init m t block () ()
-idleBackend = error "idleBackend: not implemented"
+idleBackend = Init{start = pure restoring}
+  where
+    restoring =
+        Restoring
+            { restore = \_ -> pure restoring
+            , toFollowing = pure following
+            }
+    following =
+        Following
+            { follow = \_ -> pure ((), Nothing, following)
+            , toRestoring = pure restoring
+            , applyInverse = \_ -> pure ()
+            }
 
 -- | What the opener needs to know about the store.
 data EmbeddedConfig ext inv slot hash key value = EmbeddedConfig
@@ -277,7 +334,58 @@ openEmbeddedStore
     -> EmbeddedConfig ext inv slot hash key value
     -> DB
     -> IO (EmbeddedStore ext inv slot hash key value)
-openEmbeddedStore _ _ _ = error "openEmbeddedStore: not implemented"
+openEmbeddedStore
+    trace
+    EmbeddedConfig
+        { embeddedPrisms
+        , embeddedContext = CSMTContext{fromKV, hashing}
+        , embeddedJournal
+        , embeddedNoHash
+        , embeddedCallerCodecs
+        , embeddedCallerInverse
+        }
+    db = do
+        let database =
+                mkRocksDBDatabase db
+                    $ mkColumns (columnFamilies db)
+                    $ embeddedCodecs
+                        embeddedPrisms
+                        embeddedCallerInverse
+                        embeddedCallerCodecs
+        runner <- L.newRunTransaction database
+        state <-
+            openCSMTOps
+                4
+                1000
+                embeddedJournal
+                fromKV
+                hashing
+                (L.runTransaction runner . mapColumns InUtxo)
+                (L.runTransactionUnguarded database . mapColumns InUtxo)
+                (traceWith trace . EmbedReplay)
+        kvOps <- resolve state
+        L.runTransaction runner $ do
+            tip <- Store.queryTip EmbeddedRollbacks
+            when (isNothing tip)
+                $ Store.armageddonSetup
+                    EmbeddedRollbacks
+                    Sentinel
+                    (Just (embeddedNoHash, Nothing))
+        pure
+            EmbeddedStore
+                { storeWrite = L.runTransaction runner
+                , storeRead = L.runSpeculation database
+                , storeKVOnlyOps = kvOps
+                }
+      where
+        resolve (NeedsRecovery recover) = do
+            traceWith trace EmbedRecovering
+            st <- recover
+            traceWith trace EmbedRecovered
+            resolve st
+        resolve (Ready (ChooseKVOnly kvOps)) = pure kvOps
+        resolve (Ready (ChooseFull _)) =
+            fail "openEmbeddedStore: unexpected full mode"
 
 {- | The point of the last block the transaction's snapshot holds. A
 transaction that wrote a block itself must use that block's point.
@@ -292,4 +400,4 @@ embeddedTip
         key
         value
         (Maybe (WithSentinel slot))
-embeddedTip = error "embeddedTip: not implemented"
+embeddedTip = Store.queryTip EmbeddedRollbacks
