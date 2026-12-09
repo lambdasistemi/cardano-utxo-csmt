@@ -29,8 +29,11 @@ module Cardano.UTxOCSMT.Application.Database.Embed
     , EmbeddedConfig (..)
     , EmbeddedStore (..)
     , EmbeddedTransaction
+    , EmbeddedDatabase
     , EmbedEvent (..)
+    , embeddedDatabase
     , openEmbeddedStore
+    , openEmbeddedStoreOn
 
       -- * Reads
     , embeddedTip
@@ -78,7 +81,8 @@ import ChainFollower.Backend
     )
 import ChainFollower.Rollbacks.Column (RollbackKV)
 import ChainFollower.Rollbacks.Store qualified as Store
-import Control.Exception (Exception (..), throw)
+import ChainFollower.Runner qualified as Runner
+import Control.Exception (Exception (..), bracket, throw, throwIO)
 import Control.Lens
     ( Iso'
     , Prism'
@@ -88,12 +92,18 @@ import Control.Lens
     , type (:~:) (Refl)
     )
 import Control.Monad (when)
-import Control.Monad.IO.Class (MonadIO)
+import Control.Monad.IO.Class (MonadIO, liftIO)
 import Control.Tracer (Tracer, traceWith)
 import Data.ByteString (ByteString)
 import Data.Dependent.Map qualified as DMap
 import Data.Maybe (fromMaybe, isNothing)
-import Database.KV.Database (mkColumns)
+import Database.KV.Database
+    ( Column (Column, family)
+    , Database (..)
+    , Pos (..)
+    , QueryIterator (..)
+    , mkColumns
+    )
 import Database.KV.RocksDB (mkRocksDBDatabase)
 import Database.KV.Transaction
     ( Codecs (..)
@@ -335,9 +345,17 @@ type EmbeddedTransaction ext inv slot hash key value =
         (EmbeddedColumns ext inv slot hash key value)
         BatchOp
 
+-- | The database of an embedded store, as the column library sees it.
+type EmbeddedDatabase ext inv slot hash key value =
+    Database
+        IO
+        ColumnFamily
+        (EmbeddedColumns ext inv slot hash key value)
+        BatchOp
+
 {- | An open store: a serialised writer, a reader that never waits for the
-writer and sees one snapshot per transaction, and the operations the
-service backend starts from.
+writer and sees one snapshot per transaction, the rollback that refuses
+what it cannot read, and the operations the service backend starts from.
 -}
 data EmbeddedStore ext inv slot hash key value = EmbeddedStore
     { storeWrite
@@ -348,6 +366,24 @@ data EmbeddedStore ext inv slot hash key value = EmbeddedStore
         :: forall a
          . EmbeddedTransaction ext inv slot hash key value a
         -> IO a
+    , storeRollbackTo
+        :: forall block
+         . Following
+            IO
+            (EmbeddedTransaction ext inv slot hash key value)
+            block
+            (EmbeddedInverse key value inv)
+            (Meta hash)
+        -> Int
+        -> WithSentinel slot
+        -> IO (Store.RollbackResult, Int)
+    {- ^ The chain follower's rollback, in the writer's transaction, after
+    checking that every record it will read can be decoded: the target's
+    and every record after it. Raises 'UnreadableRollbackRecord' before
+    anything is read through a cursor, so the failure writes nothing and
+    leaves no iterator behind. Use it instead of
+    'ChainFollower.Runner.rollbackTo' on an embedded store.
+    -}
     , storeKVOnlyOps
         :: Ops
             'MTS.KVOnly
@@ -366,6 +402,30 @@ data EmbedEvent
     | EmbedRecovered
     | EmbedReplay ReplayEvent
 
+{- | The database of an embedded store over an open RocksDB database whose
+families were opened with 'embeddedFamilies'. A caller that wants to see
+or wrap what the store does to the database (tracing, counting iterators)
+takes this, wraps it and opens the store with 'openEmbeddedStoreOn'.
+-}
+embeddedDatabase
+    :: (GCompare ext)
+    => EmbeddedConfig ext inv slot hash key value
+    -> DB
+    -> EmbeddedDatabase ext inv slot hash key value
+embeddedDatabase
+    EmbeddedConfig
+        { embeddedPrisms
+        , embeddedCallerCodecs
+        , embeddedCallerInverse
+        }
+    db =
+        mkRocksDBDatabase db
+            $ mkColumns (columnFamilies db)
+            $ embeddedCodecs
+                embeddedPrisms
+                embeddedCallerInverse
+                embeddedCallerCodecs
+
 {- | Open a store on a database whose families were opened with
 'embeddedFamilies': recover an interrupted journal replay, take the
 KVOnly operations and write the sentinel rollback point of a new store.
@@ -376,24 +436,26 @@ openEmbeddedStore
     -> EmbeddedConfig ext inv slot hash key value
     -> DB
     -> IO (EmbeddedStore ext inv slot hash key value)
-openEmbeddedStore
+openEmbeddedStore trace config db =
+    openEmbeddedStoreOn trace config (embeddedDatabase config db)
+
+-- | 'openEmbeddedStore' on a database made by 'embeddedDatabase'.
+openEmbeddedStoreOn
+    :: (GCompare ext, Ord key, Monoid key, Ord slot)
+    => Tracer IO EmbedEvent
+    -> EmbeddedConfig ext inv slot hash key value
+    -> EmbeddedDatabase ext inv slot hash key value
+    -> IO (EmbeddedStore ext inv slot hash key value)
+openEmbeddedStoreOn
     trace
     EmbeddedConfig
-        { embeddedPrisms
+        { embeddedPrisms = Prisms{slotP, hashP, keyP, valueP}
         , embeddedContext = CSMTContext{fromKV, hashing}
         , embeddedJournal
         , embeddedNoHash
-        , embeddedCallerCodecs
         , embeddedCallerInverse
         }
-    db = do
-        let database =
-                mkRocksDBDatabase db
-                    $ mkColumns (columnFamilies db)
-                    $ embeddedCodecs
-                        embeddedPrisms
-                        embeddedCallerInverse
-                        embeddedCallerCodecs
+    database = do
         runner <- L.newRunTransaction database
         state <-
             openCSMTOps
@@ -413,10 +475,31 @@ openEmbeddedStore
                     EmbeddedRollbacks
                     Sentinel
                     (Just (embeddedNoHash, Nothing))
+        rollbackFamily <- case DMap.lookup EmbeddedRollbacks (columns database) of
+            Just Column{family} -> pure family
+            Nothing -> fail "openEmbeddedStore: no rollback column"
+        let unreadable =
+                unreadableFrom
+                    database
+                    rollbackFamily
+                    (withSentinelPrism slotP)
+                    (embeddedRollbackPrism hashP keyP valueP embeddedCallerInverse)
         pure
             EmbeddedStore
                 { storeWrite = L.runTransaction runner
                 , storeRead = L.runSpeculation database
+                , storeRollbackTo = \following count target ->
+                    L.runTransaction runner $ do
+                        refused <- liftIO (unreadable target)
+                        when refused
+                            $ liftIO
+                            $ throwIO
+                            $ UnreadableRollbackRecord "record"
+                        Runner.rollbackTo
+                            EmbeddedRollbacks
+                            following
+                            count
+                            target
                 , storeKVOnlyOps = kvOps
                 }
       where
@@ -428,6 +511,39 @@ openEmbeddedStore
         resolve (Ready (ChooseKVOnly kvOps)) = pure kvOps
         resolve (Ready (ChooseFull _)) =
             fail "openEmbeddedStore: unexpected full mode"
+
+{- | Is there a key or a record that a rollback to the target would read
+that cannot be decoded? The walk is over the raw entries from the last
+one back to the first key below the target, with its own iterator, which
+is destroyed whatever happens; nothing in it can raise.
+-}
+unreadableFrom
+    :: (Ord k)
+    => Database IO cf t op
+    -> cf
+    -> Prism' ByteString k
+    -> Prism' ByteString r
+    -> k
+    -> IO Bool
+unreadableFrom Database{newIterator} family keyCodec recordCodec target =
+    bracket (newIterator family) (`step` PosDestroy) $ \iterator -> do
+        step iterator PosLast
+        let go = do
+                valid <- isValid iterator
+                if not valid
+                    then pure False
+                    else
+                        entry iterator >>= \case
+                            Nothing -> pure True
+                            Just (rawKey, rawRecord) ->
+                                case preview keyCodec rawKey of
+                                    Nothing -> pure True
+                                    Just key
+                                        | key < target -> pure False
+                                        | isNothing (preview recordCodec rawRecord) ->
+                                            pure True
+                                        | otherwise -> step iterator PosPrev >> go
+        go
 
 {- | The point of the last block the transaction's snapshot holds. A
 transaction that wrote a block itself must use that block's point.

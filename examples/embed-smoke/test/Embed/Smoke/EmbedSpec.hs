@@ -68,18 +68,30 @@ import ChainFollower.Runner
     )
 import Control.Exception (Exception, throwIO, try)
 import Control.Lens (review)
-import Control.Monad (when)
+import Control.Monad (replicateM_, when)
 import Control.Monad.IO.Class (MonadIO, liftIO)
 import Control.Tracer (nullTracer)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy (LazyByteString)
-import Data.IORef (IORef, newIORef, readIORef, writeIORef)
+import Data.IORef
+    ( IORef
+    , modifyIORef'
+    , newIORef
+    , readIORef
+    , writeIORef
+    )
 import Data.List (sortOn)
 import Data.Maybe (isJust)
+import Database.KV.Database
+    ( Database (..)
+    , Pos (..)
+    , QueryIterator (..)
+    )
 import Database.RocksDB (DB (..), putCF)
 import Embed.Smoke
     ( AddressEntry (..)
     , AddressReads (..)
+    , SmokeDatabase
     , SmokePhase
     , SmokeStore
     , SmokeTransaction
@@ -90,6 +102,7 @@ import Embed.Smoke
     , transactionRead
     , verifyAddressEntry
     , withSmokeDatabase
+    , withSmokeDatabaseVia
     , withSmokeStore
     )
 import Embed.Smoke.Fixture
@@ -129,12 +142,7 @@ rollBackSmoke
     :: SmokeStore -> Int -> SmokePhase -> IO (RollbackResult, SmokePhase)
 rollBackSmoke store n (InFollowing count following) = do
     (result, count') <-
-        storeWrite store
-            $ rollbackTo
-                EmbeddedRollbacks
-                following
-                count
-                (Value (point n))
+        storeRollbackTo store following count (Value (point n))
     pure (result, InFollowing count' following)
 rollBackSmoke _ _ (InRestoration _) = fail "rollBackSmoke: restoring"
 
@@ -520,6 +528,47 @@ spec = do
                     result `shouldBe` RollbackSucceeded 2
                     observeSmokeState store >>= (`shouldBe` independent)
 
+        it
+            "leaves no iterator behind when it refuses a rollback, however often"
+            $ withSystemTempDirectory "embed-smoke"
+            $ \dir -> do
+                opened <- newIORef (0 :: Int)
+                closed <- newIORef (0 :: Int)
+                let live = (-) <$> readIORef opened <*> readIORef closed
+                withSmokeDatabaseVia (counting opened closed) dir $ \db store -> do
+                    phase <- freshSmoke store >>= followSmoke store chain
+                    -- ordinary use leaves none
+                    live >>= (`shouldBe` 0)
+                    before <- observeSmokeState store
+                    corruptRecord db 4
+                    replicateM_ 50 $ do
+                        failure <- try (rollBackSmoke store 3 phase)
+                        case failure of
+                            Left (UnreadableRollbackRecord _) -> pure ()
+                            Right _ -> fail "a refused rollback succeeded"
+                    live >>= (`shouldBe` 0)
+                    -- and writes nothing
+                    observeSmokeState store >>= (`shouldBe` before)
+                    -- the control: through the chain follower's own rollback
+                    -- the refusal happens inside the cursor, which then
+                    -- never releases its iterator
+                    case phase of
+                        InFollowing count following ->
+                            replicateM_ 3 $ do
+                                failure <-
+                                    try
+                                        $ storeWrite store
+                                        $ rollbackTo
+                                            EmbeddedRollbacks
+                                            following
+                                            count
+                                            (Value (point 3))
+                                case failure of
+                                    Left (UnreadableRollbackRecord _) -> pure ()
+                                    Right _ -> fail "the control did not refuse"
+                        InRestoration _ -> fail "restoring"
+                    live >>= (`shouldBe` 3)
+
         it "keeps the store usable after a failing reader"
             $ withSystemTempDirectory "embed-smoke"
             $ \dir ->
@@ -564,12 +613,11 @@ spec = do
                         case phase of
                             InFollowing count following -> do
                                 (result, _) <-
-                                    storeWrite store
-                                        $ rollbackTo
-                                            EmbeddedRollbacks
-                                            following
-                                            count
-                                            (Value (point 3))
+                                    storeRollbackTo
+                                        store
+                                        following
+                                        count
+                                        (Value (point 3))
                                 result `shouldBe` RollbackSucceeded 3
                             InRestoration _ -> fail "restoring"
                         storeRead store observeCommon
@@ -596,3 +644,24 @@ corruptRecord db n =
         (last (columnFamilies db))
         (review (withSentinelPrism (slotP prisms)) (Value (point n)))
         "not a record"
+
+{- | A database that counts the iterators opened and the iterators released,
+also in the snapshots it hands out.
+-}
+counting :: IORef Int -> IORef Int -> SmokeDatabase -> SmokeDatabase
+counting opened closed database@Database{newIterator, withSnapshot} =
+    database
+        { newIterator = \family -> do
+            iterator <- newIterator family
+            modifyIORef' opened (+ 1)
+            pure
+                iterator
+                    { step = \position -> do
+                        case position of
+                            PosDestroy -> modifyIORef' closed (+ 1)
+                            _ -> pure ()
+                        step iterator position
+                    }
+        , withSnapshot = \act ->
+            withSnapshot (act . counting opened closed)
+        }

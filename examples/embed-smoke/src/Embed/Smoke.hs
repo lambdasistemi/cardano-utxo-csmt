@@ -15,7 +15,9 @@ module Embed.Smoke
     , SmokePhase
 
       -- * Lifecycle
+    , SmokeDatabase
     , withSmokeDatabase
+    , withSmokeDatabaseVia
     , withSmokeStore
     , smokeBackend
 
@@ -43,12 +45,14 @@ import Cardano.UTxOCSMT.Application.Database.Embed
     ( EmbeddedBlock
     , EmbeddedColumns (..)
     , EmbeddedConfig (..)
+    , EmbeddedDatabase
     , EmbeddedInverse
     , EmbeddedStore (..)
     , EmbeddedTransaction
     , embeddedBackend
+    , embeddedDatabase
     , embeddedFamilies
-    , openEmbeddedStore
+    , openEmbeddedStoreOn
     )
 import Cardano.UTxOCSMT.Application.Database.Implementation.Armageddon
     ( ArmageddonParams (..)
@@ -160,21 +164,56 @@ withSmokeStore path action = withSmokeDatabase path (const action)
 
 -- | The same, with the database handle for the action to see.
 withSmokeDatabase :: FilePath -> (DB -> SmokeStore -> IO a) -> IO a
-withSmokeDatabase path action =
+withSmokeDatabase = withSmokeDatabaseVia id
+
+-- | The database of the store as the column library sees it.
+type SmokeDatabase =
+    EmbeddedDatabase
+        TransactionColumns
+        TransactionInverse
+        Point
+        Hash
+        LazyByteString
+        LazyByteString
+
+{- | The same, with a wrapper around the database the store is opened on
+(to trace or count what the store does to it).
+-}
+withSmokeDatabaseVia
+    :: (SmokeDatabase -> SmokeDatabase)
+    -> FilePath
+    -> (DB -> SmokeStore -> IO a)
+    -> IO a
+withSmokeDatabaseVia wrap path action =
     withRocksDBFamilies
         path
         (embeddedFamilies transactionFamilies)
-        (\db -> openEmbeddedStore nullTracer config db >>= action db)
-  where
-    config =
-        EmbeddedConfig
-            { embeddedPrisms = prisms
-            , embeddedContext = context
-            , embeddedJournal = iso BL.toStrict BL.fromStrict
-            , embeddedNoHash = noHash armageddonParams
-            , embeddedCallerCodecs = transactionCodecs
-            , embeddedCallerInverse = transactionInversePrism
-            }
+        ( \db ->
+            openEmbeddedStoreOn
+                nullTracer
+                smokeConfig
+                (wrap (embeddedDatabase smokeConfig db))
+                >>= action db
+        )
+
+-- | What the store needs to know about its columns.
+smokeConfig
+    :: EmbeddedConfig
+        TransactionColumns
+        TransactionInverse
+        Point
+        Hash
+        LazyByteString
+        LazyByteString
+smokeConfig =
+    EmbeddedConfig
+        { embeddedPrisms = prisms
+        , embeddedContext = context
+        , embeddedJournal = iso BL.toStrict BL.fromStrict
+        , embeddedNoHash = noHash armageddonParams
+        , embeddedCallerCodecs = transactionCodecs
+        , embeddedCallerInverse = transactionInversePrism
+        }
 
 -- | The follower's backend for the store.
 smokeBackend
