@@ -28,9 +28,9 @@ Anchor roots and ledger data/proof views make different claims. Retaining a root
 
 Advertise only actual canonical points with complete, recoverable values and commitment material. Slot gaps are not checkpoints. Restoration progress and retained metadata do not establish a full readable window.
 
-The numerical window unit is unresolved for the public catalogue. The recommended rule is the current tip plus up to `k` predecessor block points, including the oldest fence post when readable: at most `k + 1` views. Excluding the fence post is an alternative that needs a ruling. Consensus `k` counts blocks, genesis `ceiling(3k/f)` counts slots, the current following transition compares slot distance with the parameter it receives, and read lifetime counts elapsed service time. None can substitute for another.
+The window counts blocks. The oldest view is the stable point `k` blocks behind the tip, always served; the points between it and the tip are the cursor bands of [the decisions](#decisions-recorded-9-december-2026). Consensus `k` counts blocks, genesis `ceiling(3k/f)` counts slots, the current following transition compares slot distance with the parameter it receives, and read lifetime counts elapsed service time. None can substitute for another.
 
-With synthetic `k = 2`, canonical blocks at slots 10, 30 and 100 would give three possible views under the recommended inclusive rule. Slots 11–29 and 31–99 are never advertised. A following block at slot 101 retires the slot-10 view, retaining 30, 100 and 101. The alternative excludes the oldest view. These are **proposed availability examples**, not current engine behavior or an approved boundary.
+With synthetic `k = 2`, canonical blocks at slots 10, 30 and 100: the stable point is the block at slot 10 and the tip is at slot 100. Slots 11–29 and 31–99 are never advertised. A following block at slot 101 moves the stable point to slot 30. These are availability examples, not current engine behavior.
 
 The pinned Runner's source behavior is more precise: restoration rows have no root metadata or inverses; transition clears those rows and commits the first following block as one rollback record. Subsequent following blocks accumulate to at most `k + 1` records. For the example above, transition at slot 100 initially has one following record, then 101 has two, then 130 has three; it cannot claim views at 10 or 30 merely because their slots are within a nominal interval. This is a source trace, not an executed restoration test.
 
@@ -38,9 +38,9 @@ The pinned Runner's source behavior is more precise: restoration rows have no ro
 
 Publishing a view must expose follower position, catalogue identity, values and commitment material from one recoverable state. A read concurrent with publication may see the old coherent state or the new coherent state; it must not combine generations. Crash recovery must reach a complete previous/new publication or refuse service until repaired. A storage batch boundary alone does not prove power-loss durability; WAL/sync configuration and transition replay must be bound by later receipts.
 
-Rollback removes the suffix and its advertised identities. A replacement suffix cannot reuse an old hash identity for new state, even at equal slots. Existing proof bytes can remain historical evidence; they do not establish continued canonicality. The exact point where an active read becomes expired or abandoned, and whether captured bytes may finish after retirement, require a ruling consistent with Lockness session semantics.
+Rollback removes the suffix and its advertised identities. A replacement suffix cannot reuse an old hash identity for new state, even at equal slots. Existing proof bytes can remain historical evidence; they do not establish continued canonicality. A read whose point is no longer held when it completes is refused by name.
 
-The recommended restart rule invalidates all process-local read handles. After recovery, a caller acquires a fresh view only when catalogue, tree, values and follower position agree. Persistent handles are an alternative needing an explicit generation/revalidation model. Neither behavior is approved in this draft, and no old handle may silently rebind to a replacement or the tip.
+After a restart each cursor resumes on its own persisted point; a cursor whose point is on a branch the node no longer has is rolled back or its point is refused. No read is ever rebound to another point or to the tip.
 
 ## Selected experiment candidate: follower-held RocksDB snapshots
 
@@ -57,44 +57,47 @@ flowchart TD
 
 The follower captures a snapshot only after a block's transaction has committed, so the snapshot holds the values, the tree and the rollback records of that block and nothing else. The follower alone captures and releases; a query never captures a missing snapshot, never extends one and never moves the follower.
 
-**Snapshot count is not rollback depth.** Rollback depth is the block-count `k` that bounds following rollback records. The number of held snapshots (1, 2 or 10 in the first comparison) is a separate profile: snapshots are spread over the same block-count window, and ten is an initial experiment profile, not a publication policy. Which points the public catalogue advertises, and whether the oldest fence post is one of them, stays the open window decision below.
+**Snapshot count is not rollback depth.** Rollback depth is the block-count `k` that bounds following rollback records. The points held are decided separately: exponential depth bands with one cursor each, plus the stable point (see [the decisions](#decisions-recorded-9-december-2026)). The evenly spaced 1, 2 and 10 profiles of the October experiment are superseded.
 
 **Snapshots do not survive a restart.** A RocksDB snapshot lives in process memory. After a crash or restart the durable state is the current database: tip values, tip tree, the following rollback records and the restoration markers. No earlier view exists until it is rebuilt.
 
-**Recovery rebuilds views by normal rollback and replay.** The direction is: recover durable state; invalidate every process-local read handle; hide every view that has not been rebuilt; persist a fixed recovery intent (origin tip, target boundary, phase, progress) before moving anything; roll back through the retained window with the regular follower rollback; replay forward from the node, capturing snapshots at the same spacing; publish views only from that fixed boundary. A second crash during recovery must resume from the persisted intent: it must neither rewind another full window nor claim snapshots that the first crash destroyed. Every required view is rebuilt from the same fixed boundary, or recovery refuses explicitly.
+**Cursors are persisted.** The decisions above require each cursor to resume on its own point after a restart, so a held point must be recoverable from disk, not only from process memory. The forward operations of the last `k` blocks that cursors replay when they jump are kept by the provider as well; how cursors and that history are stored is an implementation choice measured on a separate machine.
+
+**Recovery by rollback and replay (October direction, kept as one option).** The direction was: recover durable state; refuse every point that has not been rebuilt; persist a fixed recovery intent (origin tip, target boundary, phase, progress) before moving anything; roll back through the retained window with the regular follower rollback; replay forward from the node, capturing snapshots at the same spacing; publish views only from that fixed boundary. A second crash during recovery must resume from the persisted intent: it must neither rewind another full window nor claim snapshots that the first crash destroyed. Every required view is rebuilt from the same fixed boundary, or recovery refuses explicitly.
 
 **What normal rollback restores, by source.** In following mode each block stores its inverse operations; applying them goes through the full tree insert and delete operations, which update the values, the address tree and the asset tree together ([Backend.hs](https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/lib/Cardano/UTxOCSMT/Application/Database/Backend.hs), `applyInverse`). Restoration-phase blocks store no inverses, and the transition keeps one following record. So a full-window rollback is only possible once `k` following blocks have been committed since the transition; before that, views older than the first following block cannot be rebuilt. This is a source observation, not an executed rollback; the experiment must confirm that rollback restores the tree as well as the values and that the retained history covers recovery until it finishes.
 
-**What the experiment reports as properties.** Snapshot non-persistence, the cost of a full-window rollback and replay, tip recovery time separately from complete catalogue availability, and the on-disk cost of held snapshots (the retained-points curve: 0, 1, 2 and 10 snapshots over the same window, with tree, payload, rollback-record, log and temporary bytes separated). Passing recovery by reopening the latest database alone is not recovery.
+**What the experiment reports as properties.** The cost of keeping each cursor band (on-disk bytes of tree, payloads, rollback records, logs and temporary files, separated), the cost of keeping the forward history of the last `k` blocks and of a cursor jump replaying it, and restart time to the first served point and to all bands. Measured on a separate machine. Passing recovery by reopening the latest database alone is not recovery.
 
 ## Successful absence and refusals
 
 | Observation | Required meaning | Open detail |
 | --- | --- | --- |
-| Available view, output present | Exact bytes and same-view inclusion proof, with full identity | Versioned scheme envelope |
+| Available view, output present | Exact bytes and same-view inclusion proof, with full identity | Encoding of the named, versioned address-prefixed scheme |
 | Available view, output absent | Named missing-output result at the requested identity | Not proof of absence without a separately checked exclusion witness |
 | Missing/pruned point | Named unavailable-checkpoint refusal at the requested point | Wire encoding belongs later |
 | Restoring/incomplete view | Named refusal; progress is not a complete view | Boundary of first readable publication |
-| Abandoned branch | Unavailable point for a Lockness session; no replacement | In-flight success timing |
-| Expired/closed handle | Unavailable point; no automatic reacquisition | Lease and cancellation bounds |
+| Abandoned branch | Named refusal of a point not held; no replacement | A read finishing after the point left is refused |
+| Point no longer held | Named refusal; the client retries at a point listed by the points-held query | None: there are no handles or sessions |
 | Resource exhaustion | Named refusal without changing checkpoint availability or follower position | Approved resource caps |
 | Corrupt catalogue/value/tree | Refuse evidence, never report valid absence or mixed success | Recovery/control instrumentation |
-| Empty tree | Explicit handling of absent root and absent output | Compatible empty commitment versus proof-bearing acquisition refusal |
+| Empty tree | Proof-bearing requests refused by name until a real root exists | None: no empty commitment is defined |
 
-The pinned CSMT root returns `Nothing` when the root node is absent. No all-zero root or new empty commitment is invented here. The recommended first-scheme behavior refuses proof-bearing acquisition without a compatible root, while preserving an explicit reason. Lockness's `Root` is not optional, so adopting another empty representation requires an owning model/commitment decision first. These engine categories are descriptive outcomes, not new Lockness `Refusal` constructors.
+The pinned CSMT root returns `Nothing` when the root node is absent. No all-zero root or empty commitment is defined: proof-bearing requests are refused by name until a real root exists. These engine categories are descriptive outcomes, not new Lockness `Refusal` constructors.
 
-## Decisions awaiting a ruling
+## Decisions (recorded 9 December 2026)
 
-| Choice | Recommendation | Alternative and consequence |
-| --- | --- | --- |
-| Oldest advertised block | Include readable tip plus `k` predecessors | Exclude fence post; fewer advertised views |
-| Read finishes during retirement | Check logical availability at the successful completion point; refuse expired/abandoned | Return already captured bytes after retirement; must identify whether this is a storage read or a session read and align model |
-| Restart handle | Invalidate process-local handles (the 13 October direction asks for this) | Persist with explicit generation and revalidation |
-| Visibility during recovery | Hide every view until replay from the fixed boundary reaches the pre-crash tip, then publish the rebuilt catalogue at once | Publish each view as replay rebuilds it, oldest first; the tip appears last |
-| Views older than the retained following history | Unavailable after a restart, refused by name; never claimed | Delay service until enough following history exists |
-| Snapshot spacing for publication | Not decided by the experiment; 1, 2 and 10 are comparison profiles only | Fix a count or spacing now; it would be chosen before measurement |
-| Empty commitment | Refuse proof-bearing acquisition when no compatible root exists | Define a versioned empty commitment with upstream compatibility evidence |
-| Scheme identity | Name the existing versioned address commitment explicitly | A new scheme is a separate compatibility decision |
-| Experiment budget | Approve or amend [the concrete proposal](experiment.json) before measurements | Choose a different target or workload before judging a candidate |
+The choices this contract left open were decided on 9 December 2026. They replace the earlier recommendations, the evenly spaced snapshot profile and the session-based reading of this contract.
 
-The current slot-distance transition is an investigation boundary, not an authorized change to consensus or follower behavior. There is no physical storage selection in this ticket. [Lockness session behavior](https://github.com/lambdasistemi/lockness/blob/e2a98fde5e843aaba66e205f04b2da1992a0a7b9/lean/Lockness/Session.lean) governs abandonment; conflicting choices require a Lockness-owned ruling/amendment before dependent behavior is accepted.
+| Choice | Decision |
+| --- | --- |
+| Oldest view | The stable point: the block `k` blocks behind the tip, which can no longer be rolled back. Its view always exists and is always served; it advances every block. |
+| Which points are held | Independent persisted cursors in exponential depth bands (1–2, 2–4, 4–8, … up to `k`; about 12 on mainnet), one cursor per band, the tip included. A cursor stays on its point until the point ages out of its band, then jumps forward by the band width, so a point lives about as many blocks as its depth. A cursor jumps by replaying forward: the provider keeps the forward operations of the last `k` blocks; their storage form is an implementation choice. The number of cursors is the provider's choice. |
+| Point lifetime reporting | A points-held query lists every point held with the time since its cursor last moved or jumped and its expected jump: exact in blocks (the depth at which it leaves its band), estimated in time. |
+| Read at a point no longer held | Refused by name; the client retries at another point. A read that finishes after its point retired is refused the same way. |
+| Sessions, handles, restart, retirement | There are no sessions. Every query names its chain point; only a provider that cannot name points answers at the tip instead. Every answer states the point it was bound to. The provider capability profile is its own query. The handle, restart and retirement items reduce to one rule: refuse a point not held. After a restart each cursor resumes on its own persisted point; a cursor on a branch the node no longer has is rolled back or its point is refused. |
+| Empty tree | No empty-tree commitment is defined. Proof-bearing requests are refused by name until a real root exists. |
+| Scheme identity | The existing address-prefixed commitment is named explicitly and versioned. No new scheme. |
+| Experiment budget | The proposal in [experiment.json](experiment.json) is not approved for this host and was written for the superseded evenly spaced, session-based design. Large-state measurements wait for a separate machine; correctness work on small generated chains or a devnet proceeds. |
+
+The current slot-distance transition is an investigation boundary, not an authorized change to consensus or follower behavior. There is no physical storage selection in this ticket. Removing sessions changes the Lockness seam (its format, its Lean model and its Haskell types); that change is made in Lockness, and dependent behavior here follows it.

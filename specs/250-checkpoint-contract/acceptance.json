@@ -24,8 +24,9 @@
         "spec.md",
         "acceptance.json"
       ],
-      "status": "awaiting-behavior-rulings",
-      "accepted": false
+      "status": "behaviour-decided-2026-12-09",
+      "accepted": false,
+      "note": "Decided on 9 December 2026; restart-handle and reader-retirement items reduce to the named refusal of a point not held (spec.md, Decisions)."
     },
     {
       "criterion": "A model correspondence table binds the contract to Lockness Session acquisition/read/abandonment and ledger/context checks at an exact revision. Any required model clarification/change is linked to an owning Lockness issue and accepted before dependent behavior; no competing model is silently created here.",
@@ -172,7 +173,7 @@
       "story": "A caller names a nonexistent or pruned point.",
       "observe": "Request absent identity while tip remains healthy; observe typed reason and unchanged follower.",
       "expected": "Unavailable checkpoint at requested point, no substitution.",
-      "negative_control": "Fallback to tip; exact acquisition check fails.",
+      "negative_control": "Fallback to tip; the point-binding check fails.",
       "source_ids": [
         "model-sessions",
         "current-proof-read"
@@ -271,16 +272,16 @@
     },
     {
       "name": "read-versus-retirement",
-      "story": "An active reader overlaps oldest-point retirement.",
-      "observe": "Hold a read across logical retirement; record acquisition/capture/completion ordering and resource retention.",
-      "expected": "Successful completion or refusal follows approved lifetime rule, never logical extension or mixed state.",
-      "negative_control": "Reader retains logical availability forever; retirement/resource check fails.",
+      "story": "A read is in flight when its point stops being held (stable point advances or its cursor jumps).",
+      "observe": "Record whether the point is held at completion; query the points-held list.",
+      "expected": "A read whose point is no longer held at completion is refused by name; no read extends a point and no mixed state is returned.",
+      "negative_control": "Answer from a point that left the held list; the point-binding check fails.",
       "source_ids": [
         "model-sessions",
         "storage-snapshot"
       ],
       "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/255",
-      "required_ruling": "read-completion-on-retirement-or-abandonment",
+      "required_ruling": null,
       "status": "unverified",
       "execution_command": null,
       "receipt": null,
@@ -288,16 +289,16 @@
     },
     {
       "name": "read-versus-abandonment",
-      "story": "A read overlaps rollback of its selected point.",
-      "observe": "Record completion relative to abandonment; read again through same session.",
-      "expected": "Abandoned-session read refuses; in-flight result follows accepted linearization ruling.",
-      "negative_control": "Read active state after abandonment or rebind to replacement; model-bound control fails.",
+      "story": "A query names a point on a branch that a rollback removes.",
+      "observe": "Query the point before and after the rollback; query the points-held list.",
+      "expected": "After the rollback the point is not held and the query is refused by name; it is never rebound to the replacement block or the tip.",
+      "negative_control": "Answer the rolled-back point from replacement state; the point-binding check fails.",
       "source_ids": [
         "model-sessions",
         "model-canonicality"
       ],
       "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/256",
-      "required_ruling": "read-completion-on-retirement-or-abandonment",
+      "required_ruling": null,
       "status": "unverified",
       "execution_command": null,
       "receipt": null,
@@ -305,10 +306,10 @@
     },
     {
       "name": "cancel-and-exhaust-readers",
-      "story": "A caller cancels a held reader and then exceeds the approved reader count.",
-      "observe": "Hold/cancel handles, exhaust capacity; sample catalogue, follower lag and backing retention.",
-      "expected": "Bounded cancellation/retention; named resource refusal without checkpoint movement.",
-      "negative_control": "Leak cancelled handles or allow unlimited readers; resource check fails.",
+      "story": "Many concurrent point-named queries exceed the provider resource limits.",
+      "observe": "Concurrent queries at held points; sample follower position, held points and retention.",
+      "expected": "A named resource refusal that changes neither the held points nor the follower position.",
+      "negative_control": "Unlimited concurrency, or a refusal that moves a cursor; the resource check fails.",
       "source_ids": [
         "storage-snapshot",
         "transaction-boundary"
@@ -321,17 +322,17 @@
       "refusal_is_behavioral_pass": false
     },
     {
-      "name": "restart-handle",
-      "story": "A process restarts while a read handle exists.",
-      "observe": "Recover and use old token, then reacquire requested identity.",
-      "expected": "Approved handle rule; no silent token rebinding; fresh acquisition only from coherent recovered state.",
-      "negative_control": "Reuse old handle against new generation or current tip; identity check fails.",
+      "name": "restart-resumes-cursors",
+      "story": "The provider restarts while points are held.",
+      "observe": "Points-held list before and after restart; query each listed point; query a point on a branch the node dropped during the outage.",
+      "expected": "Each cursor resumes on its own persisted point and answers bound to it; a point on a dropped branch is rolled back or refused by name; nothing is rebound to the tip.",
+      "negative_control": "Answer a held point from the current tip after restart; the point-binding check fails.",
       "source_ids": [
         "startup-recovery",
         "tree-recovery"
       ],
       "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/256",
-      "required_ruling": "restart-handles",
+      "required_ruling": null,
       "status": "unverified",
       "execution_command": null,
       "receipt": null,
@@ -375,7 +376,7 @@
       "name": "crash-during-base-advance-and-replay",
       "story": "Replay/base advancement is interrupted.",
       "observe": "Inject interruption at each actual journal/reclamation/publication boundary and reopen.",
-      "expected": "No missing live view, mixed generation or usable unrecovered handle.",
+      "expected": "No missing held point, mixed generation or answer from an unrecovered point.",
       "negative_control": "Clear recovery marker early or reclaim live backing; recovery check fails.",
       "source_ids": [
         "tree-recovery",
@@ -458,16 +459,16 @@
     },
     {
       "name": "retained-snapshot-curve",
-      "story": "An engine maintainer compares on-disk cost of holding 0, 1, 2 and 10 follower-held snapshots spread over the same block-count window.",
-      "observe": "Per sample, SST bytes per column family from RocksDB records, write-ahead log, info logs, metadata and unattributed bytes, closing on the directory total, over at least three window turnovers.",
-      "expected": "Held-snapshot cost is reported per category with live, peak and churn; no category is estimated.",
-      "negative_control": "With zero snapshots the extra bytes over the baseline are zero within compaction noise; a held snapshot read at release returns the root recorded at its capture.",
+      "story": "An engine maintainer measures the on-disk cost of holding the cursor bands.",
+      "observe": "Per sample, SST bytes per column family from RocksDB records, write-ahead log, info logs, metadata and unattributed bytes, closing on the directory total, over several window turnovers, on a separate machine.",
+      "expected": "The cost of each band and of the kept forward history is reported per category with live, peak and churn; no category is estimated.",
+      "negative_control": "With no cursors held the extra bytes over the baseline are zero within compaction noise.",
       "source_ids": [
         "storage-snapshot",
         "follower-pruning"
       ],
       "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/251",
-      "required_ruling": null,
+      "required_ruling": "numerical-envelope-and-host-reservation",
       "status": "unverified",
       "execution_command": null,
       "receipt": null,
@@ -492,16 +493,16 @@
     },
     {
       "name": "repeated-crash-during-recovery",
-      "story": "A crash during recovery is followed by another restart.",
-      "observe": "Persisted recovery intent (origin, boundary, phase, progress) before and after the second crash; rollback depth used; views claimed.",
-      "expected": "No second full-window rewind; no view claimed that the first crash destroyed; every view rebuilt from the same boundary or an explicit refusal.",
-      "negative_control": "Deleting the persisted intent must make recovery refuse rather than guess.",
+      "story": "The provider crashes, restarts, and crashes again before all held points are served.",
+      "observe": "Points-held list and the persisted point of each cursor before the first crash and after each restart; answers at each listed point.",
+      "expected": "Each cursor resumes on its own persisted point after every restart, the stable point included; a cursor whose point is on a branch the node dropped is rolled back or its point refused by name; no point is listed that cannot be answered, and nothing is rebound to the tip. How cursors are made recoverable is an implementation choice.",
+      "negative_control": "Lose one cursor's persisted point; that point must be refused by name, never answered from another cursor or the tip.",
       "source_ids": [
         "store-open-recovery",
         "follower-lifecycle"
       ],
       "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/252",
-      "required_ruling": "recovery-visibility",
+      "required_ruling": null,
       "status": "unverified",
       "execution_command": null,
       "receipt": null,
@@ -511,34 +512,33 @@
   "open_decisions": [
     {
       "name": "advertised-window-and-slot-transition",
-      "status": "unresolved",
+      "status": "decided-2026-12-09",
       "owner": "operator",
-      "recommended": "tip plus k predecessor blocks if readable; resolve current slot-distance transition separately"
+      "decision": "the stable point k blocks behind the tip is always served and advances every block; other points are exponential depth bands with one cursor each, the tip included; the slot-distance transition is a separate investigation"
     },
     {
       "name": "read-completion-on-retirement-or-abandonment",
-      "status": "unresolved",
+      "status": "decided-2026-12-09",
       "owner": "operator-and-Lockness",
-      "recommended": "refuse once logically expired or abandoned at defined success linearization point"
+      "decision": "a read whose point is no longer held when it completes is refused by name; the client retries"
     },
     {
       "name": "restart-handles",
-      "status": "directed-2026-10-13",
+      "status": "decided-2026-12-09",
       "owner": "operator",
-      "recommended": "invalidate process-local handles and require fresh acquisition after recovery",
-      "direction": "13 October 2026 issue section: invalidate old handles on restart and hide unavailable views"
+      "decision": "no handles or sessions; after a restart each cursor resumes on its own persisted point; a point on a branch the node no longer has is rolled back or refused by name"
     },
     {
       "name": "empty-commitment-and-scheme-name",
-      "status": "unresolved",
+      "status": "decided-2026-12-09",
       "owner": "operator-and-commitment-model-owners",
-      "recommended": "no invented empty hash; refuse proof-bearing acquisition until compatible root exists; confirm scheme identifier"
+      "decision": "no empty-tree commitment; proof-bearing requests refused by name until a real root exists; the existing address-prefixed commitment is named and versioned"
     },
     {
       "name": "numerical-envelope-and-host-reservation",
-      "status": "unresolved",
+      "status": "decided-2026-12-09",
       "owner": "operator",
-      "recommended": "approve or amend proposal and reserve resources before measurement"
+      "decision": "proposal not approved for this host; large-state measurements wait for a separate machine"
     },
     {
       "name": "upstream-implementation-records",
@@ -548,21 +548,21 @@
     },
     {
       "name": "recovery-visibility",
-      "status": "unresolved",
+      "status": "decided-2026-12-09",
       "owner": "operator",
-      "recommended": "hide every view until replay from the fixed recovery boundary reaches the pre-crash tip, then publish the rebuilt catalogue at once"
+      "decision": "each cursor resumes independently on its persisted point; no all-at-once publication"
     },
     {
       "name": "views-beyond-retained-history-after-restart",
-      "status": "unresolved",
+      "status": "decided-2026-12-09",
       "owner": "operator",
-      "recommended": "views older than the retained following history are unavailable after restart and refused by name"
+      "decision": "a point not held is refused by name; the stable point is always served"
     },
     {
       "name": "publication-snapshot-spacing",
-      "status": "unresolved",
+      "status": "decided-2026-12-09",
       "owner": "operator",
-      "recommended": "not decided by the experiment; snapshot counts 1, 2 and 10 are comparison profiles only"
+      "decision": "exponential depth bands, one cursor per band; the number of cursors is the provider choice; evenly spaced profiles superseded"
     }
   ],
   "required_receipt_fields": [
@@ -582,5 +582,6 @@
   "enforcement": "Later owner binds runnable command at actual implementation interface; case descriptions or source grep cannot close behavior. Missing command/receipt remains unverified.",
   "freeze_accepted": false,
   "independent_audit": null,
-  "feasibility_verdict": null
+  "feasibility_verdict": null,
+  "decisions_record": "spec.md#decisions-recorded-9-december-2026"
 }
