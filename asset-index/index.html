@@ -1,0 +1,928 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://lambdasistemi.github.io/cardano-utxo-csmt/asset-index/">
+      
+      
+        <link rel="prev" href="../database-schema/">
+      
+      
+        <link rel="next" href="../swagger-ui/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.0">
+    
+    
+      
+        <title>Asset Index - Cardano UTXO CSMT</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.618322db.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#asset-index" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Cardano UTXO CSMT" class="md-header__button md-logo" aria-label="Cardano UTXO CSMT" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Cardano UTXO CSMT
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Asset Index
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/lambdasistemi/cardano-utxo-csmt" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Cardano UTXO CSMT" class="md-nav__button md-logo" aria-label="Cardano UTXO CSMT" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Cardano UTXO CSMT
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/lambdasistemi/cardano-utxo-csmt" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../database-schema/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database Schema
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Asset Index
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Asset Index
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-story" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The story
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-an-answer-contains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What an answer contains
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What an answer contains">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-chain-point-is-your-statement" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The chain point is your statement
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#consistency" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Consistency
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-proven-and-what-is-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is proven, and what is not
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What is proven, and what is not">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-the-verifier-decides" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the verifier decides
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stores-that-cannot-vouch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stores that cannot vouch
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-layout-v1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key layout v1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runnable-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runnable example
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../swagger-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Swagger UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+                
+
+
+
+  
+
+
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="asset-index">Asset index</h1>
+<p>You run the indexer inside your own process and need to know, at one point
+of the chain, <strong>who holds a native asset</strong>, and to be able to show someone
+else that the list is complete. This page is what a client of the library
+gets back, what the proof establishes, and what it leaves out.</p>
+<h2 id="the-story">The story</h2>
+<p>A service names a policy and an asset name. It asks inside a transaction it
+already owns, so the answer is consistent with whatever else that
+transaction read. It gets the live outputs holding the asset, the asset root,
+and a proof. A verifier that holds only a trusted asset root checks the whole
+list: every holder listed is in the tree, no other holder of the asset
+exists, and an empty list is proved empty.</p>
+<p>The same works for every asset of one policy.</p>
+<pre class="mermaid"><code>sequenceDiagram
+    participant C as Your service
+    participant S as Store (your transaction)
+    participant V as Verifier (trusted asset root only)
+    C-&gt;&gt;S: queryAssetHolders (chain point, policy, name)
+    S--&gt;&gt;C: chain point, asset root, holders, completeness proof
+    C-&gt;&gt;V: answer
+    V-&gt;&gt;V: rebuild one leaf per holder, fold with the proof
+    V--&gt;&gt;C: accepted only if the computed root is the trusted root</code></pre>
+<h2 id="what-an-answer-contains">What an answer contains</h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>chain point</td>
+<td>the point you passed to the query, copied into the answer unchanged</td>
+</tr>
+<tr>
+<td>asset root</td>
+<td>root hash of the asset tree; absent when the tree is empty</td>
+</tr>
+<tr>
+<td>holders</td>
+<td>for each live output holding the asset: its output reference, the exact stored output bytes, and the quantity decoded from those bytes; in ascending leaf-key order</td>
+</tr>
+<tr>
+<td>proof</td>
+<td>a completeness proof for the queried prefix: a witness when the prefix has leaves, an exclusion proof when it has none in a populated tree, absent when the whole tree is empty</td>
+</tr>
+</tbody>
+</table>
+<p>A policy answer lists one holder per asset and output; each holder names its
+asset.</p>
+<h3 id="the-chain-point-is-your-statement">The chain point is your statement</h3>
+<p>The query copies the chain point you pass into the answer unchanged. It does
+not check it, and the proof does not bind it: you are responsible for passing
+the point of the state the root reflects. In a read-only transaction use
+<code>atStoreTip</code>, which reads the store's tip in the same transaction as the query
+and passes it. Inside a transaction that has itself applied a block and stored
+its rollback point, pass the point of the block you applied: the store's
+cursor reads see the snapshot the transaction started from, not its own
+writes, so the helper would report the previous block while the holders and the
+root already reflect the new one. A point that does not match the root is
+carried verbatim, and the proof still verifies.</p>
+<p>The root and the proof are what verification checks.</p>
+<h3 id="consistency">Consistency</h3>
+<p>The root, the holders and the proof are read through the transaction you
+pass, so their consistency is that of the store's transaction. Nothing here
+isolates a reader from a writer that commits while the transaction is open
+beyond what the store itself provides.</p>
+<h2 id="what-is-proven-and-what-is-not">What is proven, and what is not</h2>
+<table>
+<thead>
+<tr>
+<th>Proven against the trusted asset root</th>
+<th>Not proven</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>each listed holder is a leaf of the tree: its output reference and stored bytes are committed</td>
+<td>that the root belongs to the chain: anchoring or signing a root is out of scope</td>
+</tr>
+<tr>
+<td>the list of holders of an asset is complete; with one holder it is unique, with none the asset is absent</td>
+<td>that the chain point goes with the root: it is your statement and not part of the proof</td>
+</tr>
+<tr>
+<td>the list of holders of every asset of a policy is complete</td>
+<td>quantities are not committed separately; they are a function of the proven output bytes, and the verifier decodes them from those bytes</td>
+</tr>
+<tr>
+<td>an empty list is an empty prefix, proved by an exclusion proof (populated tree) or by an absent root (empty tree)</td>
+<td>the stored output bytes are the Conway-era re-encoding the address tree already commits to, not the original on-chain bytes</td>
+</tr>
+</tbody>
+</table>
+<p>The asset root and the address root are different trees. A proof for one is
+never accepted against the other's root, and neither is a registry-trie root.</p>
+<h3 id="how-the-verifier-decides">How the verifier decides</h3>
+<p>A verifier <strong>compares the root it computes with its trusted root itself</strong>.
+The proof library's fold returns the computed root and does not compare; a
+verifier that skipped the comparison would accept anything. The verifier in
+this library also checks what the fold leaves open. The gaps are reported
+upstream as lambdasistemi/haskell-mts#178 (a witness for a longer prefix is
+accepted as complete for a shorter one), lambdasistemi/haskell-mts#179 (leaves
+that the merge operations never name are ignored, and out-of-range merge
+indices raise instead of failing the proof) and lambdasistemi/haskell-mts#172
+(the declared key of an exclusion witness is not checked against the root
+jump):</p>
+<ul>
+<li>every leaf it is given is merged into the subtree, not ignored
+  (lambdasistemi/haskell-mts#179);</li>
+<li>each merge puts the leaf that continues with the left bit on the left and
+  the other on the right: the fold takes the sides from operand order alone, so
+  holders whose references differ from the real ones in the split bit would
+  otherwise rebuild the same root;</li>
+<li>every step of a witness takes at least one bit and together they take no more
+  than the path, so a malformed proof is rejected and never raises;</li>
+<li>the subtree hangs from a branch above the end of the queried prefix, so a
+  narrower subtree cannot pass as the complete answer for a policy
+  (lambdasistemi/haskell-mts#178);</li>
+<li>an empty list needs an exclusion proof of the queried prefix that
+  authenticates against the trusted root, or an absent root; an empty list
+  with neither is rejected, and an exclusion proof from an older root does not
+  authenticate against a newer one.
+  The declared key of the exclusion witness must begin with its root jump and
+  be consumed exactly by its steps (lambdasistemi/haskell-mts#172), so every
+  bit used to establish divergence is a bit the trusted root authenticates.</li>
+</ul>
+<h3 id="stores-that-cannot-vouch">Stores that cannot vouch</h3>
+<p>A store that holds UTxOs but was written before the asset tree existed has no
+asset marker. A query on it raises <code>LegacyStoreRefused</code> and never returns an
+answer, empty or otherwise; such a store has to be re-synced. A store with no
+UTxO at all answers with an empty tree.</p>
+<h2 id="key-layout-v1">Key layout v1</h2>
+<p>An asset leaf key is the bits, most significant first, of</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>policy id (28 bytes) || name length (1 byte) || raw name (0..32 bytes) || the output&#39;s stored key
+</span></code></pre></div>
+<p>The first three parts are the <em>asset prefix</em>; the policy id alone is the
+<em>policy prefix</em>. The policy has a fixed length and the name length is stated,
+so no asset prefix is a prefix of another asset's key. The leaf value is the
+Blake2b-256 hash of the stored output bytes, the same value the address leaf of
+that output carries; the output bytes are stored once, in the <code>kv</code> column.</p>
+<p>The prefix (policy, name length, name) matches the <code>AssetKey</code> of
+cardano-node-clients (commit <code>ce16b6d</code>); the tail is this store's own output
+key. See <a href="../database-schema/">Database Schema</a> for the <code>assets</code> column family.</p>
+<h2 id="runnable-example">Runnable example</h2>
+<p>The example below is a test in the <code>database-tests</code> suite
+(<code>--match "AssetIndexExample"</code>), so the hosted job that runs the database
+tests runs it. It follows two blocks into a real store, asks who holds one
+asset, and verifies the answer against the asset root.</p>
+<div class="language-haskell highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="w">            </span><span class="c1">-- Open the store the way the application does, then start</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">            </span><span class="c1">-- following the chain.</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">            </span><span class="p">(</span><span class="n">runner</span><span class="o">@</span><span class="kt">RunTransaction</span><span class="p">{</span><span class="n">transact</span><span class="p">},</span><span class="w"> </span><span class="n">kvOps</span><span class="p">)</span><span class="w"> </span><span class="ow">&lt;-</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">                </span><span class="n">openStore</span><span class="w"> </span><span class="n">nullTracer</span><span class="w"> </span><span class="n">db</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">            </span><span class="kr">_</span><span class="w"> </span><span class="ow">&lt;-</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">                </span><span class="n">setupDB</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">                    </span><span class="n">nullTracer</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">                    </span><span class="s">&quot;e2e-test/genesis/shelley-genesis.json&quot;</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">                    </span><span class="kt">Nothing</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">                    </span><span class="n">armageddonParams</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">                    </span><span class="p">(</span><span class="n">mkCSMTOps</span><span class="w"> </span><span class="p">(</span><span class="n">fromKV</span><span class="w"> </span><span class="n">context</span><span class="p">)</span><span class="w"> </span><span class="p">(</span><span class="n">hashing</span><span class="w"> </span><span class="n">context</span><span class="p">))</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">                    </span><span class="n">runner</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">            </span><span class="n">restoring</span><span class="w"> </span><span class="ow">&lt;-</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">                </span><span class="kt">Backend</span><span class="o">.</span><span class="n">start</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">                    </span><span class="o">$</span><span class="w"> </span><span class="n">createBackend</span><span class="w"> </span><span class="n">nullTracer</span><span class="w"> </span><span class="n">nullTracer</span><span class="w"> </span><span class="n">kvOps</span><span class="w"> </span><span class="n">assetTreeOps</span><span class="w"> </span><span class="n">slotHash</span>
+</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">            </span><span class="c1">-- Two blocks: the first creates an output holding the asset,</span>
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">            </span><span class="c1">-- the second creates an output holding another asset.</span>
+</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">            </span><span class="kr">let</span><span class="w"> </span><span class="p">(</span><span class="n">holderRef</span><span class="p">,</span><span class="w"> </span><span class="n">holderOutputBytes</span><span class="p">)</span><span class="w"> </span><span class="ow">=</span><span class="w"> </span><span class="n">assetOutput</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="s">&quot;coin&quot;</span><span class="w"> </span><span class="mi">25</span>
+</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">                </span><span class="p">(</span><span class="n">otherRef</span><span class="p">,</span><span class="w"> </span><span class="n">otherOutputBytes</span><span class="p">)</span><span class="w"> </span><span class="ow">=</span><span class="w"> </span><span class="n">assetOutput</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="s">&quot;other&quot;</span><span class="w"> </span><span class="mi">5</span>
+</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">                </span><span class="n">apply</span><span class="w"> </span><span class="n">phase</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="n">ops</span><span class="w"> </span><span class="ow">=</span>
+</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="w">                    </span><span class="n">processBlock</span>
+</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">                        </span><span class="n">nullTracer</span>
+</span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="w">                        </span><span class="kt">True</span>
+</span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="w">                        </span><span class="n">transact</span>
+</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="w">                        </span><span class="kt">Rollbacks</span>
+</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a><span class="w">                        </span><span class="mi">1000</span>
+</span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="w">                        </span><span class="p">(</span><span class="kt">Value</span><span class="w"> </span><span class="p">(</span><span class="n">blockPoint</span><span class="w"> </span><span class="n">n</span><span class="p">))</span>
+</span><span id="__span-1-29"><a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="w">                        </span><span class="p">(</span><span class="n">blockPoint</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">ops</span><span class="p">)</span>
+</span><span id="__span-1-30"><a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a><span class="w">                        </span><span class="n">phase</span>
+</span><span id="__span-1-31"><a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a><span class="w">            </span><span class="n">phase1</span><span class="w"> </span><span class="ow">&lt;-</span>
+</span><span id="__span-1-32"><a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a><span class="w">                </span><span class="n">apply</span>
+</span><span id="__span-1-33"><a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a><span class="w">                    </span><span class="p">(</span><span class="kt">InRestoration</span><span class="w"> </span><span class="n">restoring</span><span class="p">)</span>
+</span><span id="__span-1-34"><a id="__codelineno-1-34" name="__codelineno-1-34" href="#__codelineno-1-34"></a><span class="w">                    </span><span class="mi">1</span>
+</span><span id="__span-1-35"><a id="__codelineno-1-35" name="__codelineno-1-35" href="#__codelineno-1-35"></a><span class="w">                    </span><span class="p">[</span><span class="kt">Insert</span><span class="w"> </span><span class="n">holderRef</span><span class="w"> </span><span class="n">holderOutputBytes</span><span class="p">]</span>
+</span><span id="__span-1-36"><a id="__codelineno-1-36" name="__codelineno-1-36" href="#__codelineno-1-36"></a><span class="w">            </span><span class="kr">_</span><span class="w"> </span><span class="ow">&lt;-</span><span class="w"> </span><span class="n">apply</span><span class="w"> </span><span class="n">phase1</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">[</span><span class="kt">Insert</span><span class="w"> </span><span class="n">otherRef</span><span class="w"> </span><span class="n">otherOutputBytes</span><span class="p">]</span>
+</span><span id="__span-1-37"><a id="__codelineno-1-37" name="__codelineno-1-37" href="#__codelineno-1-37"></a>
+</span><span id="__span-1-38"><a id="__codelineno-1-38" name="__codelineno-1-38" href="#__codelineno-1-38"></a><span class="w">            </span><span class="c1">-- The asset root a verifier trusts. A deployment receives it</span>
+</span><span id="__span-1-39"><a id="__codelineno-1-39" name="__codelineno-1-39" href="#__codelineno-1-39"></a><span class="w">            </span><span class="c1">-- from somewhere the verifier already trusts; here it is read</span>
+</span><span id="__span-1-40"><a id="__codelineno-1-40" name="__codelineno-1-40" href="#__codelineno-1-40"></a><span class="w">            </span><span class="c1">-- back from the store.</span>
+</span><span id="__span-1-41"><a id="__codelineno-1-41" name="__codelineno-1-41" href="#__codelineno-1-41"></a><span class="w">            </span><span class="n">trustedRoot</span><span class="w"> </span><span class="ow">&lt;-</span><span class="w"> </span><span class="n">transact</span><span class="w"> </span><span class="p">(</span><span class="n">assetRootHash</span><span class="w"> </span><span class="n">assetTreeOps</span><span class="p">)</span>
+</span><span id="__span-1-42"><a id="__codelineno-1-42" name="__codelineno-1-42" href="#__codelineno-1-42"></a>
+</span><span id="__span-1-43"><a id="__codelineno-1-43" name="__codelineno-1-43" href="#__codelineno-1-43"></a><span class="w">            </span><span class="c1">-- Ask inside a transaction of ours: tip point, asset root,</span>
+</span><span id="__span-1-44"><a id="__codelineno-1-44" name="__codelineno-1-44" href="#__codelineno-1-44"></a><span class="w">            </span><span class="c1">-- the holders with their stored bytes and quantity, and the</span>
+</span><span id="__span-1-45"><a id="__codelineno-1-45" name="__codelineno-1-45" href="#__codelineno-1-45"></a><span class="w">            </span><span class="c1">-- proof that the list is complete.</span>
+</span><span id="__span-1-46"><a id="__codelineno-1-46" name="__codelineno-1-46" href="#__codelineno-1-46"></a><span class="w">            </span><span class="kr">let</span><span class="w"> </span><span class="n">coin</span><span class="w"> </span><span class="ow">=</span><span class="w"> </span><span class="n">either</span><span class="w"> </span><span class="p">(</span><span class="ne">error</span><span class="w"> </span><span class="o">.</span><span class="w"> </span><span class="n">show</span><span class="p">)</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="p">(</span><span class="n">mkAssetId</span><span class="w"> </span><span class="n">coinPolicy</span><span class="w"> </span><span class="s">&quot;coin&quot;</span><span class="p">)</span>
+</span><span id="__span-1-47"><a id="__codelineno-1-47" name="__codelineno-1-47" href="#__codelineno-1-47"></a><span class="w">                </span><span class="n">assetContext</span><span class="w"> </span><span class="ow">=</span>
+</span><span id="__span-1-48"><a id="__codelineno-1-48" name="__codelineno-1-48" href="#__codelineno-1-48"></a><span class="w">                    </span><span class="kt">AssetContext</span>
+</span><span id="__span-1-49"><a id="__codelineno-1-49" name="__codelineno-1-49" href="#__codelineno-1-49"></a><span class="w">                        </span><span class="p">{</span><span class="w"> </span><span class="n">assetFromKV</span><span class="w"> </span><span class="ow">=</span><span class="w"> </span><span class="n">fromKV</span><span class="w"> </span><span class="n">context</span>
+</span><span id="__span-1-50"><a id="__codelineno-1-50" name="__codelineno-1-50" href="#__codelineno-1-50"></a><span class="w">                        </span><span class="p">,</span><span class="w"> </span><span class="n">assetHashing</span><span class="w"> </span><span class="ow">=</span><span class="w"> </span><span class="n">hashing</span><span class="w"> </span><span class="n">context</span>
+</span><span id="__span-1-51"><a id="__codelineno-1-51" name="__codelineno-1-51" href="#__codelineno-1-51"></a><span class="w">                        </span><span class="p">,</span><span class="w"> </span><span class="n">assetStoredBytes</span><span class="w"> </span><span class="ow">=</span><span class="w"> </span><span class="kt">BL</span><span class="o">.</span><span class="n">toStrict</span>
+</span><span id="__span-1-52"><a id="__codelineno-1-52" name="__codelineno-1-52" href="#__codelineno-1-52"></a><span class="w">                        </span><span class="p">,</span><span class="w"> </span><span class="n">assetFromBytes</span><span class="w"> </span><span class="ow">=</span><span class="w"> </span><span class="kt">BL</span><span class="o">.</span><span class="n">fromStrict</span>
+</span><span id="__span-1-53"><a id="__codelineno-1-53" name="__codelineno-1-53" href="#__codelineno-1-53"></a><span class="w">                        </span><span class="p">}</span>
+</span><span id="__span-1-54"><a id="__codelineno-1-54" name="__codelineno-1-54" href="#__codelineno-1-54"></a><span class="w">            </span><span class="n">answer</span><span class="w"> </span><span class="ow">&lt;-</span>
+</span><span id="__span-1-55"><a id="__codelineno-1-55" name="__codelineno-1-55" href="#__codelineno-1-55"></a><span class="w">                </span><span class="n">transact</span>
+</span><span id="__span-1-56"><a id="__codelineno-1-56" name="__codelineno-1-56" href="#__codelineno-1-56"></a><span class="w">                    </span><span class="p">(</span><span class="w"> </span><span class="n">atStoreTip</span><span class="w"> </span><span class="o">$</span><span class="w"> </span><span class="nf">\</span><span class="n">tip</span><span class="w"> </span><span class="ow">-&gt;</span>
+</span><span id="__span-1-57"><a id="__codelineno-1-57" name="__codelineno-1-57" href="#__codelineno-1-57"></a><span class="w">                        </span><span class="n">queryAssetHolders</span><span class="w"> </span><span class="n">assetContext</span><span class="w"> </span><span class="n">tip</span><span class="w"> </span><span class="n">coin</span>
+</span><span id="__span-1-58"><a id="__codelineno-1-58" name="__codelineno-1-58" href="#__codelineno-1-58"></a><span class="w">                    </span><span class="p">)</span>
+</span><span id="__span-1-59"><a id="__codelineno-1-59" name="__codelineno-1-59" href="#__codelineno-1-59"></a>
+</span><span id="__span-1-60"><a id="__codelineno-1-60" name="__codelineno-1-60" href="#__codelineno-1-60"></a><span class="w">            </span><span class="c1">-- Verify against the trusted root, with no access to the store.</span>
+</span><span id="__span-1-61"><a id="__codelineno-1-61" name="__codelineno-1-61" href="#__codelineno-1-61"></a><span class="w">            </span><span class="n">verifyAssetAnswer</span><span class="w"> </span><span class="n">assetContext</span><span class="w"> </span><span class="n">trustedRoot</span><span class="w"> </span><span class="p">(</span><span class="kt">ByAsset</span><span class="w"> </span><span class="n">coin</span><span class="p">)</span><span class="w"> </span><span class="n">answer</span>
+</span><span id="__span-1-62"><a id="__codelineno-1-62" name="__codelineno-1-62" href="#__codelineno-1-62"></a><span class="w">                </span><span class="p">`</span><span class="n">shouldBe</span><span class="p">`</span><span class="w"> </span><span class="kt">True</span>
+</span></code></pre></div>
+<p>A deployment obtains the trusted root from somewhere the verifier already
+trusts; the example reads it back from the store only to stay self-contained.
+The context that maps this store's keys and values to the asset tree is built
+from the application's address context, as the example shows.</p>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>Stores written before the asset tree existed are refused, never answered
+  from; they must be re-synced.</li>
+<li>Quantities are decoded from the stored output bytes with the ledger decoder
+  the address prefix already uses; replacing it with the upstream decoder does
+  not change any key or root.</li>
+<li>No HTTP route exposes these queries yet.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.indexes", "toc.integrate", "content.code.copy", "navigation.path"], "search": "../assets/javascripts/workers/search.7a47a382.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.e71a0d61.min.js"></script>
+      
+    
+  </body>
+</html>
