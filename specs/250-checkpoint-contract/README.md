@@ -8,7 +8,7 @@ This is a **draft contract**, prepared for [the checkpoint contract ticket](http
 
 ```mermaid
 flowchart TD
-    C[Draft checkpoint contract] -->|operator ruling| F[Frozen semantics and limits]
+    C[Draft checkpoint contract] -->|recorded decision| F[Frozen semantics and limits]
     F -->|bounded measurements| E[Storage experiment]
     E -->|measured review| D[GO or NO-GO]
 ```
