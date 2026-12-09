@@ -541,7 +541,7 @@
     },
     {
       "name": "upstream-implementation-records",
-      "status": "decided-2026-12-09",
+      "status": "pending-feasibility",
       "owner": "generic-package-owners",
       "recommended": "file or reuse actual selected changes after ruling and GO; no speculative implementation issues"
     },
