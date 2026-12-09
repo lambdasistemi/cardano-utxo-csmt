@@ -49,14 +49,14 @@ import Cardano.UTxOCSMT.Application.Database.Embed
     , embeddedFamilies
     , openEmbeddedStore
     )
+import Cardano.UTxOCSMT.Application.Database.Implementation.Armageddon
+    ( ArmageddonParams (..)
+    )
 import Cardano.UTxOCSMT.Application.Database.Implementation.AssetKey
     ( AssetId
     )
 import Cardano.UTxOCSMT.Application.Database.Implementation.AssetTree
     ( AssetTreeOps (..)
-    )
-import Cardano.UTxOCSMT.Application.Database.Implementation.Armageddon
-    ( ArmageddonParams (..)
     )
 import Cardano.UTxOCSMT.Application.Database.Implementation.Columns
     ( Columns (..)
@@ -85,7 +85,7 @@ import Cardano.UTxOCSMT.Ouroboros.Types (Point)
 import ChainFollower.Backend (Init)
 import ChainFollower.Runner (Phase)
 import Control.Lens (iso, view)
-import Control.Monad (forM)
+import Control.Monad (forM, (>=>))
 import Control.Tracer (nullTracer)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy (LazyByteString)
@@ -156,8 +156,10 @@ type SmokePhase =
 -- | Open a database for the store, open the store, run the action.
 withSmokeStore :: FilePath -> (SmokeStore -> IO a) -> IO a
 withSmokeStore path action =
-    withRocksDBFamilies path (embeddedFamilies transactionFamilies)
-        $ \db -> openEmbeddedStore nullTracer config db >>= action
+    withRocksDBFamilies
+        path
+        (embeddedFamilies transactionFamilies)
+        (openEmbeddedStore nullTracer config >=> action)
   where
     config =
         EmbeddedConfig
@@ -174,7 +176,7 @@ smokeBackend
     :: SmokeStore
     -> Init
         IO
-        (SmokeTransaction)
+        SmokeTransaction
         SmokeBlock
         ( EmbeddedInverse
             LazyByteString
@@ -244,15 +246,15 @@ verifyAddressEntry
     addressBytes
     trusted
     AddressEntry{entryOutput, entryBytes, entryProof} =
-    fromMaybe False $ do
-        root <- trusted
-        proof <- entryProof >>= parseProof
-        let FromKV{isoK, fromV} = fromKV context
-        pure
-            $ proofKey proof
-                == hashAddressKey addressBytes <> view isoK entryOutput
-                && proofValue proof == fromV entryBytes
-                && Proof.verifyInclusionProof (hashing context) root proof
+        fromMaybe False $ do
+            root <- trusted
+            proof <- entryProof >>= parseProof
+            let FromKV{isoK, fromV} = fromKV context
+            pure
+                $ proofKey proof
+                    == hashAddressKey addressBytes <> view isoK entryOutput
+                    && proofValue proof == fromV entryBytes
+                    && Proof.verifyInclusionProof (hashing context) root proof
 
 -- | How asset answers are built and checked for this store.
 assetContext :: AssetContext LazyByteString LazyByteString Hash

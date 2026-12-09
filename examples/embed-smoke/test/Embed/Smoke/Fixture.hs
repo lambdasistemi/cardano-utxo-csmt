@@ -131,9 +131,15 @@ the asset that block 3 and block 1 already put there.
 chain :: [Block]
 chain =
     [ Block 1 [Output 1 1 (Just ("coin", 25)), Output 2 2 Nothing] []
-    , Block 2 [Output 3 1 (Just ("coin", 7)), Output 4 2 (Just ("other", 5))] []
+    , Block
+        2
+        [Output 3 1 (Just ("coin", 7)), Output 4 2 (Just ("other", 5))]
+        []
     , Block 3 [Output 5 1 (Just ("coin", 11))] [1]
-    , Block 4 [Output 6 2 (Just ("coin", 3)), Output 7 1 (Just ("other", 2))] [3]
+    , Block
+        4
+        [Output 6 2 (Just ("coin", 3)), Output 7 1 (Just ("other", 2))]
+        [3]
     , Block 5 [Output 8 1 (Just ("coin", 1))] [2, 4]
     , Block 6 [Output 9 1 (Just ("coin", 4))] []
     ]
@@ -225,14 +231,14 @@ point n =
             )
 
 -- | What the service backend receives.
-serviceBlock :: Block -> (Point, [Operation LazyByteString LazyByteString])
+serviceBlock
+    :: Block -> (Point, [Operation LazyByteString LazyByteString])
 serviceBlock Block{blockNumber, blockCreates, blockSpends} =
     ( point blockNumber
-    ,
-        [Delete (outputKey n) | n <- blockSpends]
-            <> [ Insert (outputKey (outputNumber o)) (outputBytes o)
-               | o <- blockCreates
-               ]
+    , [Delete (outputKey n) | n <- blockSpends]
+        <> [ Insert (outputKey (outputNumber o)) (outputBytes o)
+           | o <- blockCreates
+           ]
     )
 
 -- | What the embedded backend receives: also one transaction per output.

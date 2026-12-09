@@ -62,13 +62,15 @@ spec = describe "pairInit" $ do
         logRef <- newIORef []
         Restoring{restore} <- start (paired logRef)
         _ <- restore (1, 20)
-        logged logRef
+        logged
+            logRef
             ["left:restore 1", "right:restore 20"]
     it "transitions both sides, left first" $ do
         logRef <- newIORef []
         Restoring{toFollowing} <- start (paired logRef)
         _ <- toFollowing
-        logged logRef
+        logged
+            logRef
             ["left:toFollowing", "right:toFollowing"]
     it "pairs the inverses, keeps the left meta and threads both sides" $ do
         logRef <- newIORef []
@@ -84,12 +86,13 @@ spec = describe "pairInit" $ do
         Restoring{toFollowing} <- start (paired logRef)
         Following{applyInverse} <- toFollowing
         applyInverse (3, 4)
-        logged logRef
+        logged
+            logRef
             [ "left:toFollowing"
-                       , "right:toFollowing"
-                       , "right:undo 4"
-                       , "left:undo 3"
-                       ]
+            , "right:toFollowing"
+            , "right:undo 4"
+            , "left:undo 3"
+            ]
     it "transitions back on both sides, left first" $ do
         logRef <- newIORef []
         Restoring{toFollowing} <- start (paired logRef)

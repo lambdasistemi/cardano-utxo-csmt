@@ -32,12 +32,21 @@ callerInverse = prism' (BS8.pack . show) (readMaybe . BS8.unpack)
 recordPrism
     :: Prism'
         ByteString
-        (RollbackPoint ([Operation ByteString ByteString], [Int]) (ByteString, Maybe ByteString))
+        ( RollbackPoint
+            ([Operation ByteString ByteString], [Int])
+            (ByteString, Maybe ByteString)
+        )
 recordPrism = embeddedRollbackPrism bytes bytes bytes callerInverse
 
 roundTrip
-    :: RollbackPoint ([Operation ByteString ByteString], [Int]) (ByteString, Maybe ByteString)
-    -> Maybe (RollbackPoint ([Operation ByteString ByteString], [Int]) (ByteString, Maybe ByteString))
+    :: RollbackPoint
+        ([Operation ByteString ByteString], [Int])
+        (ByteString, Maybe ByteString)
+    -> Maybe
+        ( RollbackPoint
+            ([Operation ByteString ByteString], [Int])
+            (ByteString, Maybe ByteString)
+        )
 roundTrip = preview recordPrism . review recordPrism
 
 spec :: Spec
@@ -54,10 +63,11 @@ spec = describe "embedded rollback record" $ do
                 RollbackPoint
                     { rpInverses =
                         [
-                            ( [ Insert "a" "1"
-                              , Delete "b"
-                              , Insert "c" "3"
-                              ]
+                            (
+                                [ Insert "a" "1"
+                                , Delete "b"
+                                , Insert "c" "3"
+                                ]
                             , [7, 8, 9]
                             )
                         ]
@@ -71,10 +81,12 @@ spec = describe "embedded rollback record" $ do
                     , rpMeta = Just ("hash", Just "root")
                     }
         roundTrip point `shouldBe` Just point
-    it "refuses bytes that are not a record" $
-        preview recordPrism "not a record" `shouldBe` Nothing
-    it "names the caller's families, then the rollbacks" $
-        embeddedFamilies ["transactions", "bands"]
-            `shouldBe` ["transactions", "bands", "embedded-rollbacks"]
-    it "names only the rollbacks for a store without caller columns" $
-        embeddedFamilies [] `shouldBe` ["embedded-rollbacks"]
+    it "refuses bytes that are not a record"
+        $ preview recordPrism "not a record"
+        `shouldBe` Nothing
+    it "names the caller's families, then the rollbacks"
+        $ embeddedFamilies ["transactions", "bands"]
+        `shouldBe` ["transactions", "bands", "embedded-rollbacks"]
+    it "names only the rollbacks for a store without caller columns"
+        $ embeddedFamilies []
+        `shouldBe` ["embedded-rollbacks"]

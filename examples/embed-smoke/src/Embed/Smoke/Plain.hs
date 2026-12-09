@@ -48,6 +48,7 @@ import Cardano.UTxOCSMT.Ouroboros.Types (Point)
 import ChainFollower.Backend (Init)
 import ChainFollower.Runner (Phase)
 import Control.Lens (iso, prism')
+import Control.Monad ((>=>))
 import Control.Tracer (nullTracer)
 import Data.ByteString.Lazy (LazyByteString)
 import Data.ByteString.Lazy qualified as BL
@@ -98,8 +99,10 @@ type PlainPhase =
 -- | Open a database for the store, open the store, run the action.
 withPlainStore :: FilePath -> (PlainStore -> IO a) -> IO a
 withPlainStore path action =
-    withRocksDBFamilies path (embeddedFamilies [])
-        $ \db -> openEmbeddedStore nullTracer config db >>= action
+    withRocksDBFamilies
+        path
+        (embeddedFamilies [])
+        (openEmbeddedStore nullTracer config >=> action)
   where
     config =
         EmbeddedConfig

@@ -1,7 +1,9 @@
-cabal-version:   3.4
-name:            cardano-utxo-csmt-embed-smoke
-version:         0.1.0.0
-synopsis:        A package outside cardano-utxo-csmt that embeds its UTxO and asset trees
+cabal-version: 3.4
+name:          cardano-utxo-csmt-embed-smoke
+version:       0.1.0.0
+synopsis:
+  A package outside cardano-utxo-csmt that embeds its UTxO and asset trees
+
 description:
   Composes the address tree and the asset tree of cardano-utxo-csmt with
   one column of its own (transactions by identifier) in one RocksDB
@@ -9,12 +11,12 @@ description:
   cardano-utxo-csmt and is the executable proof of the embedding contract
   documented in docs/embedding.md.
 
-license:         Apache-2.0
-license-file:    LICENSE
-author:          Paolo Veronelli
-maintainer:      paolo.veronelli@gmail.com
-category:        Development
-build-type:      Simple
+license:       Apache-2.0
+license-file:  LICENSE
+author:        Paolo Veronelli
+maintainer:    paolo.veronelli@gmail.com
+category:      Development
+build-type:    Simple
 
 flag werror
   description: Enable -Werror
