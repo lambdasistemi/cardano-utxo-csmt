@@ -45,5 +45,6 @@ nav:
   - Architecture: architecture.md
   - Database Schema: database-schema.md
   - Asset Index: asset-index.md
+  - Embedding: embedding.md
   - API Reference:
       - Swagger UI: swagger-ui.md
