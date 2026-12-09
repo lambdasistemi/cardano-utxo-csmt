@@ -24,8 +24,9 @@
         "spec.md",
         "acceptance.json"
       ],
-      "status": "awaiting-behavior-rulings",
-      "accepted": false
+      "status": "behaviour-decided-2026-12-09",
+      "accepted": false,
+      "note": "Decided on 9 December 2026; restart-handle and reader-retirement items reduce to the named refusal of a point not held (spec.md, Decisions)."
     },
     {
       "criterion": "A model correspondence table binds the contract to Lockness Session acquisition/read/abandonment and ledger/context checks at an exact revision. Any required model clarification/change is linked to an owning Lockness issue and accepted before dependent behavior; no competing model is silently created here.",
@@ -492,16 +493,16 @@
     },
     {
       "name": "repeated-crash-during-recovery",
-      "story": "A crash during recovery is followed by another restart.",
-      "observe": "Persisted recovery intent (origin, boundary, phase, progress) before and after the second crash; rollback depth used; views claimed.",
-      "expected": "No second full-window rewind; no view claimed that the first crash destroyed; every view rebuilt from the same boundary or an explicit refusal.",
-      "negative_control": "Deleting the persisted intent must make recovery refuse rather than guess.",
+      "story": "The provider crashes, restarts, and crashes again before all held points are served.",
+      "observe": "Points-held list and the persisted point of each cursor before the first crash and after each restart; answers at each listed point.",
+      "expected": "Each cursor resumes on its own persisted point after every restart, the stable point included; a cursor whose point is on a branch the node dropped is rolled back or its point refused by name; no point is listed that cannot be answered, and nothing is rebound to the tip. How cursors are made recoverable is an implementation choice.",
+      "negative_control": "Lose one cursor's persisted point; that point must be refused by name, never answered from another cursor or the tip.",
       "source_ids": [
         "store-open-recovery",
         "follower-lifecycle"
       ],
       "owner_ticket": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/252",
-      "required_ruling": "recovery-visibility",
+      "required_ruling": null,
       "status": "unverified",
       "execution_command": null,
       "receipt": null,
