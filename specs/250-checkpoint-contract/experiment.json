@@ -1,0 +1,327 @@
+{
+  "schema_version": 1,
+  "status": "proposed-awaiting-ruling",
+  "purpose": "Freeze reproducible full-CSMT feasibility inputs before candidate judgment; this ticket runs no experiment.",
+  "source_binding": {
+    "csmt_base": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
+    "model_revision": "e2a98fde5e843aaba66e205f04b2da1992a0a7b9",
+    "planning_revision": "da1262fad677211830e03c25943106ff269fc48e",
+    "dependency_inventory": "sources.json"
+  },
+  "observed_host": {
+    "captured_at": "2026-10-13T11:34:42.265Z",
+    "hostname": "epyc",
+    "architecture": "x86_64-linux",
+    "cpu_model": "AMD EPYC 7502P 32-Core Processor",
+    "logical_cpus": 64,
+    "memory_total_bytes": 270097874944,
+    "memory_available_bytes": 188783976448,
+    "storage": {
+      "filesystem_device": "/dev/mapper/fast-code",
+      "total_bytes": 844362571776,
+      "available_bytes": 322553880576,
+      "mount": "/code",
+      "backing": "NVMe RAID1/LVM",
+      "drive_model": "SAMSUNG MZQL23T8HCLS-00A07"
+    },
+    "shared_host": true,
+    "reservation": null,
+    "cgroup_limits": "not yet established for experiment; census observed process cgroup only",
+    "commands": [
+      "uname -a",
+      "lscpu -J",
+      "free -b",
+      "df -B1 /code/cardano-utxo-csmt-issue-250",
+      "lsblk -b -J -o NAME,SIZE,TYPE,ROTA,MODEL,MOUNTPOINTS"
+    ],
+    "evidence_digests": {
+      "host-uname.txt": "adcaa66b6168844d6e3f13c2618d3305df7f4aa90069ebd04370dbae4dfc6a28",
+      "host-cpu.json": "d4fa5e71813cadf7471ef8e7099e0a092481561a37ba76f2eadf1a3523611382",
+      "host-memory.txt": "6ff53370023d1f4eac06dbe0c45497c0eff5224a5439992610df168ad2604789",
+      "host-disk.txt": "493cd03c3ea85a553ebb57d9ad0e9f8976746e3162c6e5f76b0a00c3a5880b8e",
+      "host-storage.json": "9f701e5aa62727c5dd1ae58e439a59e48e1bb91ad5179feb54dd3b41809dfe02",
+      "host-cgroup.txt": "cab7f83ffef63020ccbe7857d33e1199abffb9752d85109dccc1ce9661f4a28d"
+    }
+  },
+  "proposal": {
+    "approval_status": "unapproved",
+    "target": {
+      "logical_cpu_budget": 8,
+      "cpu_affinity": null,
+      "memory_limit_bytes": 17179869184,
+      "peak_disk_limit_bytes": 107374182400,
+      "minimum_free_disk_before_run_bytes": 128849018880,
+      "rocksdb_block_cache_bytes": 1073741824,
+      "storage_path": null,
+      "reserved_capacity": null,
+      "storage_options": {
+        "wal_enabled": true,
+        "sync_policy": null,
+        "compression": null,
+        "write_buffer_bytes": null,
+        "compaction": null
+      },
+      "candidate_build": {
+        "compiler": null,
+        "build_mode": "optimized release, record actual flags",
+        "candidate_revision": null,
+        "dependency_revisions": null
+      }
+    },
+    "chain": {
+      "kind": "deterministic-generated",
+      "network_identity": "generated-checkpoint-seed-250",
+      "seed": 250,
+      "security_parameter_blocks": 2160,
+      "active_slot_coefficient": {
+        "numerator": 1,
+        "denominator": 20
+      },
+      "genesis_stability_window_slots": 129600,
+      "slot_gaps": [
+        1,
+        20,
+        100
+      ],
+      "note": "Synthetic parameters; no claim about current public network genesis; seed generator version/digest required before execution"
+    },
+    "starting_state": {
+      "output_counts": [
+        10000,
+        100000,
+        1000000
+      ],
+      "encoded_output_bytes": [
+        64,
+        256,
+        1024
+      ],
+      "key_layout": "existing address-prefixed UTxO CSMT",
+      "full_csmt": true,
+      "measured_starting_bytes": null,
+      "mandatory_larger_than_cache": true,
+      "if_not_larger": "profile remains incomplete; approve a larger state before verdict"
+    },
+    "matrix": {
+      "window_blocks": [
+        540,
+        2160,
+        4320
+      ],
+      "query_concurrency": [
+        0,
+        1,
+        16
+      ],
+      "query_positions": [
+        "tip",
+        "middle",
+        "oldest"
+      ],
+      "query_present_fraction": 0.9,
+      "mutations_per_block": [
+        10,
+        100
+      ],
+      "update_profiles": [
+        "steady-churn",
+        "hot-key-overwrite",
+        "broad-inserts",
+        "delete-reinsert",
+        "burst"
+      ],
+      "cache_profiles": [
+        "warm",
+        "isolated-cold-with-os-cache-limitations-reported"
+      ],
+      "lifecycle_profiles": [
+        "three-window-turnovers",
+        "rollback-half-window-and-replace",
+        "read-during-retirement",
+        "restart",
+        "interrupt-publication",
+        "restoration-transition",
+        "empty-state"
+      ],
+      "selection_policy": "screen by one-factor changes from nominal profile; mandatory confirmation profiles listed explicitly, not unrestricted Cartesian product",
+      "nominal": {
+        "starting_outputs": 100000,
+        "output_bytes": 256,
+        "window_blocks": 2160,
+        "query_concurrency": 1,
+        "mutations_per_block": 10,
+        "update_profile": "steady-churn"
+      },
+      "required_profiles": [
+        {
+          "name": "population-scaling",
+          "vary": "starting_state.output_counts",
+          "hold": "nominal"
+        },
+        {
+          "name": "window-scaling",
+          "vary": "matrix.window_blocks",
+          "hold": "nominal"
+        },
+        {
+          "name": "reader-interference",
+          "vary": "matrix.query_concurrency",
+          "hold": "largest measured above-cache state, full window, 10 mutations/block"
+        },
+        {
+          "name": "churn-and-bursts",
+          "vary": "matrix.update_profiles and matrix.mutations_per_block",
+          "hold": "above-cache state, full window, 16 readers"
+        },
+        {
+          "name": "cache-and-lifecycle",
+          "vary": "matrix.cache_profiles and matrix.lifecycle_profiles",
+          "hold": "above-cache state, full window, 16 readers"
+        }
+      ],
+      "snapshot_profiles": {
+        "held_snapshot_counts": [
+          0,
+          1,
+          2,
+          10
+        ],
+        "spacing": "evenly over the block-count window; after each block commit, snapshots captured at least one window earlier are released first, then a snapshot is captured if the block is a capture block, so exactly the stated count is held at steady state",
+        "note": "comparison profile, distinct from rollback depth k; not a publication policy"
+      }
+    },
+    "measurement": {
+      "warmup_repetitions": 1,
+      "measured_repetitions": 3,
+      "minimum_turnovers_after_fill": 3,
+      "minimum_data_proof_samples_per_reader_profile": 10000,
+      "maximum_run_seconds_per_repetition": 1800,
+      "maximum_campaign_wall_seconds": 28800,
+      "maximum_candidate_count": 1,
+      "alternate_experiment": "requires bounded approval if first candidate leaves material uncertainty",
+      "aggregation": "retain per-profile/per-repetition results; every required applicable limit must pass in every measured repetition; report p50/p95/p99, min/max and sample counts",
+      "baseline": "existing optimized full-CSMT at same state/workload/cache; record baseline live bytes and mutation costs",
+      "maintenance_included": true,
+      "cold_cache_method": "isolated process and database; no system-wide cache drop; report remaining OS cache effects",
+      "metrics": [
+        "mutations_per_second",
+        "blocks_per_second",
+        "follower_lag_blocks",
+        "follower_lag_slots",
+        "block_latency_ms",
+        "data_proof_latency_ms",
+        "proof_bytes",
+        "rss_peak_bytes",
+        "live_disk_bytes",
+        "peak_disk_bytes",
+        "bytes_read",
+        "bytes_written",
+        "write_amplification",
+        "base_advance_latency_ms",
+        "rollback_latency_ms",
+        "reclamation_lag_ms",
+        "retired_backing_bytes",
+        "reader_stall_ms",
+        "cold_recovery_ms"
+      ]
+    },
+    "limits": {
+      "nominal_min_mutations_per_second": 500,
+      "nominal_min_blocks_per_second": 50,
+      "block_latency_p99_ms": 200,
+      "data_proof_latency_p99_ms": 100,
+      "rss_peak_bytes": 17179869184,
+      "peak_disk_bytes": 107374182400,
+      "peak_disk_to_baseline_live_ratio": 4,
+      "cold_recovery_ms": 120000,
+      "retired_bytes_to_live_ratio_after_grace": 0.1,
+      "reader_lease_ms": 5000,
+      "reader_retention_grace_ms": 5000,
+      "max_active_readers": 16,
+      "correctness_failures": 0,
+      "nominal_throughput_applies_to": "10 mutations/block confirmation profiles; 100 mutations/block stress reports separate throughput, no invented 50-block/s guarantee",
+      "scope": "all applicable absolute memory/disk/correctness limits apply to every required profile; nominal throughput/latency confirmation and stress interpretation require approval"
+    }
+  },
+  "approved_envelope": null,
+  "approved_envelope_sha256": null,
+  "approval_record": null,
+  "open_decisions": [
+    {
+      "name": "advertised-window-and-slot-transition",
+      "status": "unresolved",
+      "owner": "operator",
+      "recommended": "tip plus k predecessor blocks if readable; resolve current slot-distance transition separately"
+    },
+    {
+      "name": "read-completion-on-retirement-or-abandonment",
+      "status": "unresolved",
+      "owner": "operator-and-Lockness",
+      "recommended": "refuse once logically expired or abandoned at defined success linearization point"
+    },
+    {
+      "name": "restart-handles",
+      "status": "directed-2026-10-13",
+      "owner": "operator",
+      "recommended": "invalidate process-local handles and require fresh acquisition after recovery",
+      "direction": "13 October 2026 issue section: invalidate old handles on restart and hide unavailable views"
+    },
+    {
+      "name": "empty-commitment-and-scheme-name",
+      "status": "unresolved",
+      "owner": "operator-and-commitment-model-owners",
+      "recommended": "no invented empty hash; refuse proof-bearing acquisition until compatible root exists; confirm scheme identifier"
+    },
+    {
+      "name": "numerical-envelope-and-host-reservation",
+      "status": "unresolved",
+      "owner": "operator",
+      "recommended": "approve or amend proposal and reserve resources before measurement"
+    },
+    {
+      "name": "upstream-implementation-records",
+      "status": "pending-feasibility",
+      "owner": "generic-package-owners",
+      "recommended": "file or reuse actual selected changes after ruling and GO; no speculative implementation issues"
+    },
+    {
+      "name": "recovery-visibility",
+      "status": "unresolved",
+      "owner": "operator",
+      "recommended": "hide every view until replay from the fixed recovery boundary reaches the pre-crash tip, then publish the rebuilt catalogue at once"
+    },
+    {
+      "name": "views-beyond-retained-history-after-restart",
+      "status": "unresolved",
+      "owner": "operator",
+      "recommended": "views older than the retained following history are unavailable after restart and refused by name"
+    },
+    {
+      "name": "publication-snapshot-spacing",
+      "status": "unresolved",
+      "owner": "operator",
+      "recommended": "not decided by the experiment; snapshot counts 1, 2 and 10 are comparison profiles only"
+    }
+  ],
+  "measurements": [],
+  "feasibility_verdict": null,
+  "feasibility_owner": "https://github.com/lambdasistemi/cardano-utxo-csmt/issues/253",
+  "execution_authorized_by_this_ticket": false,
+  "required_before_execution": [
+    "operator lifecycle/window/empty-root/scheme rulings",
+    "approved numeric envelope and digest",
+    "target reservation and CPU affinity",
+    "candidate/compiler/dependency identity",
+    "generator revision/digest",
+    "exact storage options and experiment path",
+    "measurement receipts bound to manifest digest"
+  ],
+  "required_before_verdict": [
+    "all required profiles and applicable repetitions measured",
+    "all behavioral cases verified with independent verifier and self-failing controls",
+    "above-cache working set confirmed",
+    "no unresolved envelope or model conflict",
+    "exact candidate and approved manifest digest",
+    "decision made under issue 253"
+  ]
+}

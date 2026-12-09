@@ -51,6 +51,7 @@ For fast bootstrap via Mithril snapshots, see [cardano-mithril-client](https://g
 
 ## Links
 
+- [Draft checkpoint semantics, source inventory and experiment proposal](https://github.com/lambdasistemi/cardano-utxo-csmt/blob/main/specs/250-checkpoint-contract/README.md) — lifecycle choices and resource bounds await approval; checkpoint serving is not implemented by this draft.
 - [GitHub Repository](https://github.com/lambdasistemi/cardano-utxo-csmt)
 - [API Documentation](swagger-ui.md)
 - [Architecture Overview](architecture.md)
