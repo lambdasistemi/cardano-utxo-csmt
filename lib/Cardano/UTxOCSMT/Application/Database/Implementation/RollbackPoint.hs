@@ -44,7 +44,7 @@ import Control.Lens
     , prism'
     , review
     )
-import Control.Monad (replicateM)
+import Control.Monad (guard, replicateM)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
 
@@ -372,9 +372,12 @@ pattern UTxOListRP h ops mr <-
                 , rpMeta = Just (h, mr)
                 }
 
-{- | Prism for the rollback record of an embedded block: the record of
-'rollbackListPrism' for the UTxO inverses, followed by one serialized
-inverse of the caller per block.
+{- | Prism for the rollback record of an embedded block: the metadata,
+then for each inverse the UTxO operations and the inverse of the caller.
+
+A record either decodes to all of its parts or is rejected: the decoder
+refuses truncated bytes, trailing bytes and any bytes that are not the
+encoding it would itself produce, so no part can be dropped silently.
 -}
 embeddedRollbackPrism
     :: forall hash key value inv
@@ -389,54 +392,126 @@ embeddedRollbackPrism
             (Meta hash)
         )
 embeddedRollbackPrism hashPrism keyPrism valuePrism invPrism =
-    prism' encode decode
+    prism' encode decodeCanonical
   where
-    utxoPrism
-        :: Prism'
-            ByteString
-            (RP.RollbackPoint [Operation key value] (Meta hash))
-    utxoPrism = rollbackListPrism hashPrism keyPrism valuePrism
-
     encode
         :: RP.RollbackPoint ([Operation key value], inv) (Meta hash)
         -> ByteString
     encode RP.RollbackPoint{rpInverses, rpMeta} =
         encodeCBOR
             $ CBOR.encodeListLen 2
-                <> CBOR.encodeBytes
-                    ( review
-                        utxoPrism
-                        RP.RollbackPoint
-                            { rpInverses = fst <$> rpInverses
-                            , rpMeta
-                            }
-                    )
-                <> CBOR.encodeListLen
-                    (fromIntegral $ length rpInverses)
-                <> foldMap (encodeReview invPrism . snd) rpInverses
+                <> encodeMeta rpMeta
+                <> CBOR.encodeListLen (fromIntegral $ length rpInverses)
+                <> foldMap encodeEntry rpInverses
 
-    decode
+    encodeMeta :: Maybe (Meta hash) -> CBOR.Encoding
+    encodeMeta Nothing = CBOR.encodeListLen 0
+    encodeMeta (Just (h, mr)) =
+        CBOR.encodeListLen 2
+            <> encodeReview hashPrism h
+            <> maybe
+                (CBOR.encodeListLen 0)
+                ( \r ->
+                    CBOR.encodeListLen 1 <> encodeReview hashPrism r
+                )
+                mr
+
+    encodeEntry :: ([Operation key value], inv) -> CBOR.Encoding
+    encodeEntry (ops, c) =
+        CBOR.encodeListLen 2
+            <> CBOR.encodeListLen (fromIntegral $ length ops)
+            <> foldMap (encodeOperation keyPrism valuePrism) ops
+            <> encodeReview invPrism c
+
+    decodeCanonical
         :: ByteString
         -> Maybe
             ( RP.RollbackPoint
                 ([Operation key value], inv)
                 (Meta hash)
             )
-    decode = decodeCBOR $ do
-        _ <- CBOR.decodeListLen
-        utxoBytes <- CBOR.decodeBytes
-        RP.RollbackPoint{rpInverses = utxoInverses, rpMeta} <-
-            maybe
-                (fail "embeddedRollbackPrism: UTxO record")
-                pure
-                (preview utxoPrism utxoBytes)
-        callerCount <- CBOR.decodeListLen
-        callerInverses <-
-            replicateM callerCount (decodePreview invPrism)
-        pairs <- case (utxoInverses, callerInverses) of
-            (_, []) -> pure []
-            ([ops], [c]) -> pure [(ops, c)]
-            _ ->
-                fail
-                    "embeddedRollbackPrism: mismatched inverses"
-        pure RP.RollbackPoint{rpInverses = pairs, rpMeta}
+    decodeCanonical bytes = do
+        record <- decodeComplete decode bytes
+        guard $ encode record == bytes
+        pure record
+
+    decode
+        :: CBOR.Decoder
+            s
+            ( RP.RollbackPoint
+                ([Operation key value], inv)
+                (Meta hash)
+            )
+    decode = do
+        CBOR.decodeListLenOf 2
+        meta <- decodeMeta
+        count <- CBOR.decodeListLen
+        inverses <- replicateM count decodeEntry
+        pure RP.RollbackPoint{rpInverses = inverses, rpMeta = meta}
+
+    decodeMeta :: CBOR.Decoder s (Maybe (Meta hash))
+    decodeMeta = do
+        len <- CBOR.decodeListLen
+        case len of
+            0 -> pure Nothing
+            2 -> do
+                h <- decodePreview hashPrism
+                rootLen <- CBOR.decodeListLen
+                mr <- case rootLen of
+                    0 -> pure Nothing
+                    1 -> Just <$> decodePreview hashPrism
+                    _ -> fail "embeddedRollbackPrism: merkle root"
+                pure $ Just (h, mr)
+            _ -> fail "embeddedRollbackPrism: metadata"
+
+    decodeEntry :: CBOR.Decoder s ([Operation key value], inv)
+    decodeEntry = do
+        CBOR.decodeListLenOf 2
+        count <- CBOR.decodeListLen
+        ops <- replicateM count (decodeOperation keyPrism valuePrism)
+        c <- decodePreview invPrism
+        pure (ops, c)
+
+-- | Encode one operation: a tag, the key, and the value of an insert.
+encodeOperation
+    :: Prism' ByteString key
+    -> Prism' ByteString value
+    -> Operation key value
+    -> CBOR.Encoding
+encodeOperation keyPrism _ (Delete k) =
+    CBOR.encodeListLen 2
+        <> CBOR.encodeWord 0
+        <> encodeReview keyPrism k
+encodeOperation keyPrism valuePrism (Insert k v) =
+    CBOR.encodeListLen 3
+        <> CBOR.encodeWord 1
+        <> encodeReview keyPrism k
+        <> encodeReview valuePrism v
+
+-- | Decode one operation written by 'encodeOperation'.
+decodeOperation
+    :: Prism' ByteString key
+    -> Prism' ByteString value
+    -> CBOR.Decoder s (Operation key value)
+decodeOperation keyPrism valuePrism = do
+    len <- CBOR.decodeListLen
+    tag <- CBOR.decodeWord
+    case (tag, len) of
+        (0, 2) -> Delete <$> decodePreview keyPrism
+        (1, 3) ->
+            Insert
+                <$> decodePreview keyPrism
+                <*> decodePreview valuePrism
+        _ -> fail "decodeOperation: invalid operation"
+
+{- | Decode a whole byte string: the decoder must consume all of it.
+Truncated and trailing bytes are both refused.
+-}
+decodeComplete
+    :: (forall s. CBOR.Decoder s a)
+    -> ByteString
+    -> Maybe a
+decodeComplete decoder bs =
+    case CBOR.deserialiseFromBytes decoder (BL.fromStrict bs) of
+        Right (rest, x) | BL.null rest -> Just x
+        _ -> Nothing
