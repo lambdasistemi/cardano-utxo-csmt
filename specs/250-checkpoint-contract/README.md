@@ -13,7 +13,7 @@ flowchart TD
     E -->|measured review| D[GO or NO-GO]
 ```
 
-The diagram shows the required order. The first transition has not happened. [The feasibility decision](https://github.com/lambdasistemi/cardano-utxo-csmt/issues/253) owns GO or NO-GO; this ticket cannot choose a representation in advance.
+The diagram shows the required order. The behavioural decisions were recorded on 9 December 2026; the numerical limits are not approved for this host. [The feasibility decision](https://github.com/lambdasistemi/cardano-utxo-csmt/issues/253) owns GO or NO-GO; this ticket cannot choose a representation in advance.
 
 Read [the contract](spec.md), then [source and model correspondence](correspondence.md), [package ownership](ownership.md), and [the measurement proposal](measurements.md). [Experiment inputs](experiment.json) and [acceptance cases](acceptance.json) are machine readable. Each unexecuted case has a null receipt and remains unverified.
 

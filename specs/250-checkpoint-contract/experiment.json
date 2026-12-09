@@ -251,32 +251,31 @@
       "name": "advertised-window-and-slot-transition",
       "status": "decided-2026-12-09",
       "owner": "operator",
-      "recommended": "tip plus k predecessor blocks if readable; resolve current slot-distance transition separately"
+      "decision": "the stable point k blocks behind the tip is always served and advances every block; other points are exponential depth bands with one cursor each, the tip included; the slot-distance transition is a separate investigation"
     },
     {
       "name": "read-completion-on-retirement-or-abandonment",
       "status": "decided-2026-12-09",
       "owner": "operator-and-Lockness",
-      "recommended": "refuse once logically expired or abandoned at defined success linearization point"
+      "decision": "a read whose point is no longer held when it completes is refused by name; the client retries"
     },
     {
       "name": "restart-handles",
       "status": "decided-2026-12-09",
       "owner": "operator",
-      "recommended": "invalidate process-local handles and require fresh acquisition after recovery",
-      "direction": "13 October 2026 issue section: invalidate old handles on restart and hide unavailable views"
+      "decision": "no handles or sessions; after a restart each cursor resumes on its own persisted point; a point on a branch the node no longer has is rolled back or refused by name"
     },
     {
       "name": "empty-commitment-and-scheme-name",
       "status": "decided-2026-12-09",
       "owner": "operator-and-commitment-model-owners",
-      "recommended": "no invented empty hash; refuse proof-bearing acquisition until compatible root exists; confirm scheme identifier"
+      "decision": "no empty-tree commitment; proof-bearing requests refused by name until a real root exists; the existing address-prefixed commitment is named and versioned"
     },
     {
       "name": "numerical-envelope-and-host-reservation",
       "status": "decided-2026-12-09",
       "owner": "operator",
-      "recommended": "approve or amend proposal and reserve resources before measurement"
+      "decision": "proposal not approved for this host; large-state measurements wait for a separate machine"
     },
     {
       "name": "upstream-implementation-records",
@@ -288,19 +287,19 @@
       "name": "recovery-visibility",
       "status": "decided-2026-12-09",
       "owner": "operator",
-      "recommended": "hide every view until replay from the fixed recovery boundary reaches the pre-crash tip, then publish the rebuilt catalogue at once"
+      "decision": "each cursor resumes independently on its persisted point; no all-at-once publication"
     },
     {
       "name": "views-beyond-retained-history-after-restart",
       "status": "decided-2026-12-09",
       "owner": "operator",
-      "recommended": "views older than the retained following history are unavailable after restart and refused by name"
+      "decision": "a point not held is refused by name; the stable point is always served"
     },
     {
       "name": "publication-snapshot-spacing",
       "status": "decided-2026-12-09",
       "owner": "operator",
-      "recommended": "not decided by the experiment; snapshot counts 1, 2 and 10 are comparison profiles only"
+      "decision": "exponential depth bands, one cursor per band; the number of cursors is the provider choice; evenly spaced profiles superseded"
     }
   ],
   "measurements": [],
