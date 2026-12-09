@@ -284,7 +284,8 @@
       "status": "unverified",
       "execution_command": null,
       "receipt": null,
-      "refusal_is_behavioral_pass": false
+      "refusal_is_behavioral_pass": false,
+      "superseded_note": "Restated by the decisions of 9 December 2026: no sessions or handles; a read at a point not held is refused by name; held points are cursor bands."
     },
     {
       "name": "read-versus-abandonment",
@@ -301,7 +302,8 @@
       "status": "unverified",
       "execution_command": null,
       "receipt": null,
-      "refusal_is_behavioral_pass": false
+      "refusal_is_behavioral_pass": false,
+      "superseded_note": "Restated by the decisions of 9 December 2026: no sessions or handles; a read at a point not held is refused by name; held points are cursor bands."
     },
     {
       "name": "cancel-and-exhaust-readers",
@@ -318,7 +320,8 @@
       "status": "unverified",
       "execution_command": null,
       "receipt": null,
-      "refusal_is_behavioral_pass": false
+      "refusal_is_behavioral_pass": false,
+      "superseded_note": "Restated by the decisions of 9 December 2026: no sessions or handles; a read at a point not held is refused by name; held points are cursor bands."
     },
     {
       "name": "restart-handle",
@@ -335,7 +338,8 @@
       "status": "unverified",
       "execution_command": null,
       "receipt": null,
-      "refusal_is_behavioral_pass": false
+      "refusal_is_behavioral_pass": false,
+      "superseded_note": "Restated by the decisions of 9 December 2026: no sessions or handles; a read at a point not held is refused by name; held points are cursor bands."
     },
     {
       "name": "crash-before-data-commit",
@@ -471,7 +475,8 @@
       "status": "unverified",
       "execution_command": null,
       "receipt": null,
-      "refusal_is_behavioral_pass": false
+      "refusal_is_behavioral_pass": false,
+      "superseded_note": "Restated by the decisions of 9 December 2026: no sessions or handles; a read at a point not held is refused by name; held points are cursor bands."
     },
     {
       "name": "rollback-restores-tree-and-values",
@@ -511,56 +516,56 @@
   "open_decisions": [
     {
       "name": "advertised-window-and-slot-transition",
-      "status": "unresolved",
+      "status": "decided-2026-12-09",
       "owner": "operator",
       "recommended": "tip plus k predecessor blocks if readable; resolve current slot-distance transition separately"
     },
     {
       "name": "read-completion-on-retirement-or-abandonment",
-      "status": "unresolved",
+      "status": "decided-2026-12-09",
       "owner": "operator-and-Lockness",
       "recommended": "refuse once logically expired or abandoned at defined success linearization point"
     },
     {
       "name": "restart-handles",
-      "status": "directed-2026-10-13",
+      "status": "decided-2026-12-09",
       "owner": "operator",
       "recommended": "invalidate process-local handles and require fresh acquisition after recovery",
       "direction": "13 October 2026 issue section: invalidate old handles on restart and hide unavailable views"
     },
     {
       "name": "empty-commitment-and-scheme-name",
-      "status": "unresolved",
+      "status": "decided-2026-12-09",
       "owner": "operator-and-commitment-model-owners",
       "recommended": "no invented empty hash; refuse proof-bearing acquisition until compatible root exists; confirm scheme identifier"
     },
     {
       "name": "numerical-envelope-and-host-reservation",
-      "status": "unresolved",
+      "status": "decided-2026-12-09",
       "owner": "operator",
       "recommended": "approve or amend proposal and reserve resources before measurement"
     },
     {
       "name": "upstream-implementation-records",
-      "status": "pending-feasibility",
+      "status": "decided-2026-12-09",
       "owner": "generic-package-owners",
       "recommended": "file or reuse actual selected changes after ruling and GO; no speculative implementation issues"
     },
     {
       "name": "recovery-visibility",
-      "status": "unresolved",
+      "status": "decided-2026-12-09",
       "owner": "operator",
       "recommended": "hide every view until replay from the fixed recovery boundary reaches the pre-crash tip, then publish the rebuilt catalogue at once"
     },
     {
       "name": "views-beyond-retained-history-after-restart",
-      "status": "unresolved",
+      "status": "decided-2026-12-09",
       "owner": "operator",
       "recommended": "views older than the retained following history are unavailable after restart and refused by name"
     },
     {
       "name": "publication-snapshot-spacing",
-      "status": "unresolved",
+      "status": "decided-2026-12-09",
       "owner": "operator",
       "recommended": "not decided by the experiment; snapshot counts 1, 2 and 10 are comparison profiles only"
     }
@@ -582,5 +587,6 @@
   "enforcement": "Later owner binds runnable command at actual implementation interface; case descriptions or source grep cannot close behavior. Missing command/receipt remains unverified.",
   "freeze_accepted": false,
   "independent_audit": null,
-  "feasibility_verdict": null
+  "feasibility_verdict": null,
+  "decisions_record": "spec.md#decisions-recorded-9-december-2026"
 }
