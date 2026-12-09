@@ -22,7 +22,9 @@ markdown_extensions:
   - attr_list
   - md_in_html
   - pymdownx.snippets:
-      base_path: !relative
+      base_path:
+        - !relative
+        - .
       check_paths: true
   - pymdownx.highlight:
       anchor_linenums: true
@@ -42,5 +44,6 @@ nav:
   - Getting Started: getting-started.md
   - Architecture: architecture.md
   - Database Schema: database-schema.md
+  - Asset Index: asset-index.md
   - API Reference:
       - Swagger UI: swagger-ui.md

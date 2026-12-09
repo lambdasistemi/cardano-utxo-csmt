@@ -11,5 +11,5 @@
 - [X] legacy-store-refused: a store written before the asset tree is refused with a re-sync error
 
 ## Slice 3 — asset query contract
-- [ ] asset-query-and-verify: query by asset and by policy with completeness proofs, pure verifier, negative controls, empty answers
-- [ ] asset-index-example-docs: runnable example in hosted CI, schema document and response contract page
+- [X] asset-query-and-verify: query by asset and by policy with completeness proofs, pure verifier, negative controls, empty answers
+- [X] asset-index-example-docs: runnable example in hosted CI, schema document and response contract page

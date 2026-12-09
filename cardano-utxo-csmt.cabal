@@ -167,6 +167,7 @@ library library
     Cardano.UTxOCSMT.Application.BlockFetch
     Cardano.UTxOCSMT.Application.ChainSync
     Cardano.UTxOCSMT.Application.ChainSyncN2C
+    Cardano.UTxOCSMT.Application.Database.AssetQuery
     Cardano.UTxOCSMT.Application.Database.Backend
     Cardano.UTxOCSMT.Application.Database.Implementation.AppConfig
     Cardano.UTxOCSMT.Application.Database.Implementation.Armageddon
@@ -400,6 +401,8 @@ test-suite database-tests
   main-is:            main.hs
   other-modules:
     Cardano.UTxOCSMT.Application.Database.AddressGoldenSpec
+    Cardano.UTxOCSMT.Application.Database.AssetIndexExampleSpec
+    Cardano.UTxOCSMT.Application.Database.AssetQuerySpec
     Cardano.UTxOCSMT.Application.Database.AssetTreeSpec
     Cardano.UTxOCSMT.Application.Database.E2ERunnerSpec
     Cardano.UTxOCSMT.Application.Database.LegacyStoreSpec
