@@ -9,7 +9,7 @@ default:
 format:
     #!/usr/bin/env bash
     find . -type f -name '*.hs' -not -path '*/dist-newstyle/*' -exec fourmolu -i {} +
-    cabal-fmt -i cardano-utxo-csmt.cabal
+    cabal-fmt -i cardano-utxo-csmt.cabal examples/embed-smoke/cardano-utxo-csmt-embed-smoke.cabal
     nixfmt ./*.nix
     nixfmt nix/*.nix
 
@@ -63,7 +63,7 @@ CI:
     set -euo pipefail
     just build
     just unit
-    cabal-fmt -c cardano-utxo-csmt.cabal
+    cabal-fmt -c cardano-utxo-csmt.cabal examples/embed-smoke/cardano-utxo-csmt-embed-smoke.cabal
     find . -type f -name '*.hs' -not -path '*/dist-newstyle/*' -exec fourmolu -m check {} +
     nixfmt -c ./*.nix nix/*.nix
     find . -type f -name '*.hs' -not -path '*/dist-newstyle/*' -exec hlint {} +
