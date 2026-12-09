@@ -169,6 +169,8 @@ library library
     Cardano.UTxOCSMT.Application.ChainSyncN2C
     Cardano.UTxOCSMT.Application.Database.AssetQuery
     Cardano.UTxOCSMT.Application.Database.Backend
+    Cardano.UTxOCSMT.Application.Database.Embed
+    Cardano.UTxOCSMT.Application.Database.Embed.Pair
     Cardano.UTxOCSMT.Application.Database.Implementation.AppConfig
     Cardano.UTxOCSMT.Application.Database.Implementation.Armageddon
     Cardano.UTxOCSMT.Application.Database.Implementation.AssetKey
@@ -334,6 +336,8 @@ test-suite unit-tests
   type:               exitcode-stdio-1.0
   main-is:            main.hs
   other-modules:
+    Cardano.UTxOCSMT.Application.Database.Embed.EmbedSpec
+    Cardano.UTxOCSMT.Application.Database.Embed.PairSpec
     Cardano.UTxOCSMT.Application.Database.Implementation.AssetKeySpec
     Cardano.UTxOCSMT.Application.Database.Implementation.RollbackPointSpec
     Cardano.UTxOCSMT.Application.Database.InterfaceSpec

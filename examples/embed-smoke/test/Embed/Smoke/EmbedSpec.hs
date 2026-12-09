@@ -1,0 +1,473 @@
+{- | The embedding contract, run from a package that sees only the public
+libraries of cardano-utxo-csmt: one store with a column of the
+embedder's own, one follower, one transaction per block.
+-}
+module Embed.Smoke.EmbedSpec
+    ( spec
+    )
+where
+
+import CSMT.Hashes (Hash, renderHash)
+import CSMT.Verify qualified as Verify
+import Cardano.UTxOCSMT.Application.Database.AssetQuery
+    ( AssetAnswer (..)
+    , AssetQuery (..)
+    , verifyAssetAnswer
+    )
+import Cardano.UTxOCSMT.Application.Database.Backend
+    ( createBackend
+    )
+import Cardano.UTxOCSMT.Application.Database.Embed
+    ( EmbeddedBlock (..)
+    , EmbeddedColumns (..)
+    , EmbeddedStore (..)
+    , embeddedBackend
+    , embeddedTip
+    )
+import Cardano.UTxOCSMT.Application.Database.Implementation.Armageddon
+    ( setup
+    )
+import Cardano.UTxOCSMT.Application.Database.Implementation.AssetTree
+    ( AssetTreeOps (..)
+    )
+import Cardano.UTxOCSMT.Application.Database.Implementation.Columns
+    ( Columns (..)
+    )
+import Cardano.UTxOCSMT.Application.Database.Implementation.Transaction
+    ( CSMTContext (..)
+    , RunTransaction (..)
+    , queryMerkleRoot
+    )
+import Cardano.UTxOCSMT.Application.Database.Interface
+    ( WithSentinel (..)
+    )
+import Cardano.UTxOCSMT.Application.Run.Config
+    ( armageddonParams
+    , assetTreeOps
+    , context
+    , slotHash
+    , withRocksDB
+    )
+import Cardano.UTxOCSMT.Application.Run.Setup (openStore)
+import Cardano.UTxOCSMT.Ouroboros.Types (Point)
+import ChainFollower.Backend (Following (..), Init (..), Restoring (..))
+import ChainFollower.Rollbacks.Store (RollbackResult (..))
+import ChainFollower.Runner
+    ( Phase (..)
+    , processBlock
+    , rollbackTo
+    )
+import Control.Exception (Exception, throwIO, try)
+import Control.Monad (when)
+import Control.Monad.IO.Class (MonadIO, liftIO)
+import Control.Tracer (nullTracer)
+import Data.ByteString (ByteString)
+import Data.ByteString.Lazy (LazyByteString)
+import Data.IORef (IORef, newIORef, readIORef, writeIORef)
+import Data.Maybe (isJust)
+import Embed.Smoke
+    ( AddressReads (..)
+    , SmokeBlock
+    , SmokePhase
+    , SmokeStore
+    , SmokeTransaction
+    , addressReads
+    , assetContext
+    , assetReads
+    , smokeBackend
+    , transactionRead
+    , withSmokeStore
+    )
+import Embed.Smoke.Fixture
+import Embed.Smoke.Plain
+    ( PlainPhase
+    , PlainStore
+    , plainBackend
+    , withPlainStore
+    )
+import Embed.Smoke.Transactions (transactionsBackend)
+import System.IO.Temp (withSystemTempDirectory)
+import Test.Hspec
+    ( Spec
+    , describe
+    , it
+    , shouldBe
+    , shouldNotBe
+    , shouldSatisfy
+    )
+
+-- ---------------------------------------------------------------------
+-- Driving the stores
+
+-- | Blocks restored before the follower starts following.
+restoringBlocks :: Int
+restoringBlocks = 2
+
+freshSmoke :: SmokeStore -> IO SmokePhase
+freshSmoke store = InRestoration <$> start (smokeBackend store)
+
+followSmoke
+    :: SmokeStore -> [Block] -> SmokePhase -> IO SmokePhase
+followSmoke store =
+    feed (storeWrite store) EmbeddedRollbacks smokeBlock restoringBlocks
+
+rollBackSmoke
+    :: SmokeStore -> Int -> SmokePhase -> IO (RollbackResult, SmokePhase)
+rollBackSmoke store n (InFollowing count following) = do
+    (result, count') <-
+        storeWrite store
+            $ rollbackTo
+                EmbeddedRollbacks
+                following
+                count
+                (Value (point n))
+    pure (result, InFollowing count' following)
+rollBackSmoke _ _ (InRestoration _) = fail "rollBackSmoke: restoring"
+
+freshPlain :: PlainStore -> IO PlainPhase
+freshPlain store = InRestoration <$> start (plainBackend store)
+
+followPlain
+    :: PlainStore -> [Block] -> PlainPhase -> IO PlainPhase
+followPlain store =
+    feed (storeWrite store) EmbeddedRollbacks plainBlock restoringBlocks
+
+-- | A store that followed the first @n@ blocks of the chain.
+smokeAfter :: FilePath -> Int -> (SmokeStore -> SmokePhase -> IO a) -> IO a
+smokeAfter path n act =
+    withSmokeStore path $ \store -> do
+        phase <- freshSmoke store >>= followSmoke store (take n chain)
+        act store phase
+
+-- | Both roots after the first @n@ blocks, through the service's backend.
+serviceRoots :: FilePath -> Int -> IO (Maybe Hash, Maybe Hash)
+serviceRoots path n =
+    withRocksDB path $ \db -> do
+        (runner@RunTransaction{transact}, kvOps) <-
+            openStore nullTracer db
+        setup nullTracer runner armageddonParams
+        let Init{start = startService} =
+                createBackend
+                    nullTracer
+                    nullTracer
+                    kvOps
+                    assetTreeOps
+                    slotHash
+        restoring <- startService
+        _ <-
+            feed
+                transact
+                Rollbacks
+                serviceBlock
+                restoringBlocks
+                (take n chain)
+                (InRestoration restoring)
+        transact
+            $ (,)
+                <$> queryMerkleRoot (hashing context)
+                <*> assetRootHash assetTreeOps
+
+-- ---------------------------------------------------------------------
+-- What the chain says should be there
+
+expectedOutputs :: Int -> [Maybe LazyByteString]
+expectedOutputs n =
+    [ if number `elem` unspentAfter blocks
+        then Just (outputBytes o)
+        else Nothing
+    | o <- outputsOf chain
+    , let number = outputNumber o
+    ]
+  where
+    blocks = take n chain
+
+expectedTransactions :: Int -> [Maybe ByteString]
+expectedTransactions n =
+    [ if number `elem` created then Just (txBytes number) else Nothing
+    | number <- [1 .. 9]
+    ]
+  where
+    created = outputNumber <$> outputsOf (take n chain)
+
+-- ---------------------------------------------------------------------
+-- Reads of the snapshot test
+
+type FirstRead = (Maybe (WithSentinel Point), [(LazyByteString, LazyByteString)], Bool)
+
+type SecondRead =
+    ( AssetAnswer Point LazyByteString Hash
+    , Bool
+    , Maybe ByteString
+    )
+
+-- | The tip and an address query with its proof, verified.
+firstRead :: SmokeTransaction FirstRead
+firstRead = do
+    tip <- embeddedTip
+    AddressReads{addressUtxos, addressProof, addressRoot} <-
+        addressReads (addressOf 1)
+    let verified = case (addressRoot, addressProof) of
+            (Just root, Just (_, proof)) ->
+                Verify.verifyInclusionProof (renderHash root) proof
+            _ -> False
+    pure (tip, addressUtxos, verified)
+
+-- | An asset query at the given point, verified, and a transaction lookup.
+secondRead
+    :: Maybe (WithSentinel Point) -> SmokeTransaction SecondRead
+secondRead tip = do
+    (answer, root) <- assetReads tip coinAsset
+    transaction <- transactionRead (txId 9)
+    pure
+        ( answer
+        , verifyAssetAnswer assetContext root (ByAsset coinAsset) answer
+        , transaction
+        )
+
+-- ---------------------------------------------------------------------
+-- A failure to inject
+
+data Injected = Injected
+    deriving stock (Show)
+
+instance Exception Injected
+
+{- | The backend of the embedder's column, failing in the transaction of
+a block once the flag is raised. It fails after the UTxO and tree parts
+of the same block have been written in that transaction.
+-}
+failing
+    :: (Functor m, MonadIO t)
+    => IORef Bool
+    -> Init m t block inv meta
+    -> Init m t block inv meta
+failing armed Init{start} = Init{start = fmap goRestoring start}
+  where
+    goRestoring Restoring{restore, toFollowing} =
+        Restoring
+            { restore = fmap goRestoring . restore
+            , toFollowing = fmap goFollowing toFollowing
+            }
+    goFollowing Following{follow, toRestoring, applyInverse} =
+        Following
+            { follow = \block -> do
+                raised <- liftIO (readIORef armed)
+                when raised $ liftIO (throwIO Injected)
+                (inv, meta, next) <- follow block
+                pure (inv, meta, goFollowing next)
+            , toRestoring = fmap goRestoring toRestoring
+            , applyInverse = applyInverse
+            }
+
+-- ---------------------------------------------------------------------
+
+spec :: Spec
+spec = do
+  describe "an embedded store with a column of the embedder's own" $ do
+    it "holds the UTxO set, both trees and the transactions of a chain" $
+        withSystemTempDirectory "embed-smoke" $ \dir ->
+            smokeAfter dir 6 $ \store _ -> do
+                observed <- observeSmoke store
+                observedOutputs observed `shouldBe` expectedOutputs 6
+                observedTransactions observed
+                    `shouldBe` expectedTransactions 6
+                observedTip observed `shouldBe` Just (Value (point 6))
+                observedAddressRoot observed `shouldSatisfy` isJust
+                observedAssetRoot observed `shouldSatisfy` isJust
+
+    it "rolls back the transactions, the UTxO set and both roots together" $
+        withSystemTempDirectory "embed-smoke" $ \dir -> do
+            independent <-
+                smokeAfter (dir <> "/independent") 3 $ \store _ ->
+                    observeSmoke store
+            rolledBack <-
+                smokeAfter (dir <> "/rolled-back") 6 $ \store phase -> do
+                    before <- observeSmoke store
+                    (result, _) <- rollBackSmoke store 3 phase
+                    result `shouldBe` RollbackSucceeded 3
+                    after <- observeSmoke store
+                    after `shouldNotBe` before
+                    pure after
+            -- the rolled-back transactions are gone, the others kept
+            observedTransactions rolledBack
+                `shouldBe` expectedTransactions 3
+            observedOutputs rolledBack `shouldBe` expectedOutputs 3
+            -- and the store is what a run to block 3 gives
+            rolledBack `shouldBe` independent
+
+    it "keeps following after a rollback" $
+        withSystemTempDirectory "embed-smoke" $ \dir -> do
+            straight <-
+                smokeAfter (dir <> "/straight") 6 $ \store _ ->
+                    observeSmoke store
+            again <-
+                smokeAfter (dir <> "/again") 6 $ \store phase -> do
+                    (_, phase') <- rollBackSmoke store 3 phase
+                    _ <- followSmoke store (drop 3 chain) phase'
+                    observeSmoke store
+            again `shouldBe` straight
+
+    it "shows no part of a block that failed between the trees and the column"
+        $ withSystemTempDirectory "embed-smoke"
+        $ \dir -> withSmokeStore dir $ \store -> do
+            armed <- newIORef False
+            let backend =
+                    embeddedBackend
+                        nullTracer
+                        nullTracer
+                        (storeKVOnlyOps store)
+                        assetTreeOps
+                        slotHash
+                        (failing armed transactionsBackend)
+                feedWith = feed (storeWrite store) EmbeddedRollbacks smokeBlock restoringBlocks
+            phase <- InRestoration <$> start backend
+            phase4 <- feedWith (take 4 chain) phase
+            before <- observeSmoke store
+            writeIORef armed True
+            failure <- try (feedWith [chain !! 4] phase4)
+            case failure of
+                Left Injected -> pure ()
+                Right _ -> fail "the injected failure did not happen"
+            during <- observeSmoke store
+            during `shouldBe` before
+            -- the same block goes in once the failure is gone
+            writeIORef armed False
+            _ <- feedWith [chain !! 4] phase4
+            retried <- observeSmoke store
+            independent <-
+                smokeAfter (dir <> "/independent") 5 $ \s _ -> observeSmoke s
+            retried `shouldBe` independent
+
+    it "can tell a block that reached the trees but not the column" $
+        withSystemTempDirectory "embed-smoke" $ \dir ->
+            smokeAfter dir 4 $ \store phase -> do
+                before <- observeSmoke store
+                let partial = (smokeBlock (chain !! 4)){embeddedPayload = []}
+                _ <-
+                    processBlock
+                        nullTracer
+                        True
+                        (storeWrite store)
+                        EmbeddedRollbacks
+                        1000
+                        (Value (point 5))
+                        partial
+                        phase
+                observed <- observeSmoke store
+                observedOutputs observed
+                    `shouldBe` expectedOutputs 5
+                observedTransactions observed
+                    `shouldBe` observedTransactions before
+
+    it "reads the address, the asset and the transactions from one snapshot" $
+        withSystemTempDirectory "embed-smoke" $ \dir ->
+            smokeAfter dir 5 $ \store phase -> do
+                (baselineTip, baselineAddress, baselineVerified) <-
+                    storeRead store firstRead
+                (baselineAnswer, baselineAssetVerified, baselineTransaction) <-
+                    storeRead store (secondRead baselineTip)
+                phaseRef <- newIORef phase
+                let commitSuccessor = do
+                        current <- readIORef phaseRef
+                        next <- followSmoke store [chain !! 5] current
+                        writeIORef phaseRef next
+                (tip, address, addressVerified, answer, assetVerified, transaction) <-
+                    storeRead store $ do
+                        (t, a, v) <- firstRead
+                        liftIO commitSuccessor
+                        (an, av, tx) <- secondRead t
+                        pure (t, a, v, an, av, tx)
+                -- the successor block is committed
+                after <- storeRead store embeddedTip
+                after `shouldBe` Just (Value (point 6))
+                -- yet nothing the snapshot read changed
+                tip `shouldBe` Just (Value (point 5))
+                (tip, address, addressVerified)
+                    `shouldBe` (baselineTip, baselineAddress, baselineVerified)
+                (answer, assetVerified, transaction)
+                    `shouldBe` ( baselineAnswer
+                               , baselineAssetVerified
+                               , baselineTransaction
+                               )
+                -- and every answer is bound to the snapshot's point
+                answerTip answer `shouldBe` tip
+                (addressVerified, assetVerified) `shouldBe` (True, True)
+
+    it "answers differently when the reads are separate transactions" $
+        withSystemTempDirectory "embed-smoke" $ \dir ->
+            smokeAfter dir 5 $ \store phase -> do
+                (baselineTip, _, _) <- storeRead store firstRead
+                (baselineAnswer, _, baselineTransaction) <-
+                    storeRead store (secondRead baselineTip)
+                (tip, _, _) <- storeRead store firstRead
+                _ <- followSmoke store [chain !! 5] phase
+                (answer, _, transaction) <-
+                    storeRead store (secondRead tip)
+                -- the control: the answer carries the old point and
+                -- holds the new state
+                answerTip answer `shouldBe` baselineTip
+                answerHolders answer
+                    `shouldNotBe` answerHolders baselineAnswer
+                (baselineTransaction, transaction)
+                    `shouldBe` (Nothing, Just (txBytes 9))
+
+    it "keeps the store usable after a failing reader" $
+        withSystemTempDirectory "embed-smoke" $ \dir ->
+            smokeAfter dir 5 $ \store phase -> do
+                failure <- try (storeRead store (liftIO (throwIO Injected)))
+                case failure of
+                    Left Injected -> pure ()
+                    Right () -> fail "the reader did not fail"
+                _ <- followSmoke store [chain !! 5] phase
+                observed <- observeSmoke store
+                observedTip observed `shouldBe` Just (Value (point 6))
+
+    it "has the roots of the service's own backend" $
+        withSystemTempDirectory "embed-smoke" $ \dir -> do
+            composed <-
+                smokeAfter (dir <> "/composed") 6 $ \store _ ->
+                    observeSmoke store
+            service <- serviceRoots (dir <> "/service") 6
+            (observedAddressRoot composed, observedAssetRoot composed)
+                `shouldBe` service
+            (fst service, snd service) `shouldSatisfy` \(a, b) -> isJust a && isJust b
+
+    it "keeps its state across a reopen" $
+        withSystemTempDirectory "embed-smoke" $ \dir -> do
+            first <- smokeAfter dir 6 $ \store _ -> observeSmoke store
+            second <- withSmokeStore dir observeSmoke
+            second `shouldBe` first
+
+  describe "an embedded store with no column of the embedder's own" $ do
+    it "follows, answers and rolls back with the trees alone" $
+        withSystemTempDirectory "embed-smoke" $ \dir -> do
+            independent <-
+                withPlainStore (dir <> "/independent") $ \store -> do
+                    _ <- freshPlain store >>= followPlain store (take 3 chain)
+                    storeRead store observeCommon
+            rolledBack <-
+                withPlainStore (dir <> "/rolled-back") $ \store -> do
+                    phase <- freshPlain store >>= followPlain store chain
+                    case phase of
+                        InFollowing count following -> do
+                            (result, _) <-
+                                storeWrite store
+                                    $ rollbackTo
+                                        EmbeddedRollbacks
+                                        following
+                                        count
+                                        (Value (point 3))
+                            result `shouldBe` RollbackSucceeded 3
+                        InRestoration _ -> fail "restoring"
+                    storeRead store observeCommon
+            rolledBack `shouldBe` independent
+            observedOutputs rolledBack `shouldBe` expectedOutputs 3
+    it "has the roots of the service's own backend" $
+        withSystemTempDirectory "embed-smoke" $ \dir -> do
+            plain <-
+                withPlainStore (dir <> "/plain") $ \store -> do
+                    _ <- freshPlain store >>= followPlain store chain
+                    storeRead store observeCommon
+            service <- serviceRoots (dir <> "/service") 6
+            (observedAddressRoot plain, observedAssetRoot plain)
+                `shouldBe` service

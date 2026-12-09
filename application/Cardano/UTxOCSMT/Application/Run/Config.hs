@@ -1,5 +1,6 @@
 module Cardano.UTxOCSMT.Application.Run.Config
     ( withRocksDB
+    , withRocksDBFamilies
     , config
     , armageddonParams
     , context
@@ -133,6 +134,18 @@ withRocksDB path action = do
     missingAssets :: IOException -> Bool
     missingAssets e =
         "Column family not found: assets" `isInfixOf` show e
+
+{- | Open the same database with further column families after the
+seven of 'withRocksDB', for a store that embeds this one.
+-}
+withRocksDBFamilies
+    :: FilePath
+    -- ^ Path to the database directory
+    -> [String]
+    -- ^ Names of the further families, in column order
+    -> (DB -> IO b)
+    -> IO b
+withRocksDBFamilies _ _ _ = error "withRocksDBFamilies: not implemented"
 
 {- | Default RocksDB configuration.
 
