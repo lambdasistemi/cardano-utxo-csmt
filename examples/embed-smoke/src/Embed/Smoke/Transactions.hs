@@ -90,8 +90,7 @@ transactionInversePrism =
 
 -- | The transaction stored under an identifier.
 lookupTransaction
-    :: (Monad m)
-    => ByteString
+    :: ByteString
     -> Transaction m cf TransactionColumns op (Maybe ByteString)
 lookupTransaction = query TransactionsById
 
