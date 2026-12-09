@@ -126,19 +126,26 @@ Blocks restored before the transition store no inverse and no root
 metadata: their rollback record is a bare checkpoint, and they cannot be
 rolled back. The address tree is not maintained while restoring; it is
 built by the journal replay at the transition, so address roots and address
-proofs exist only from the transition to following on. (The asset tree is
+proofs exist only from the transition to following on. The boundary is the commit
+of the transition: the Runner runs `toFollowing`, which replays the journal
+and builds the address tree, before the transaction of the first followed
+block, so if that first block fails the tree that the transition built can
+already be committed and its root and proofs readable, with the previous
+restoration checkpoint as the tip. (The asset tree is
 written during restoration, but a store in restoration has no rollback and
 no root metadata to check it against.)
 
 ## One rollback
 
-The Runner's `rollbackTo EmbeddedRollbacks following count target` reads
-the stored records after the target, applies the inverses of your columns
-and of the UTxO part in one transaction, and deletes the records. After it,
-your column, the UTxO set, the address root and the asset root are those of
-the target block.
+`storeRollbackTo store following count target` is the chain follower's
+`rollbackTo EmbeddedRollbacks`, run in the writer's transaction. It reads the
+stored records after the target, applies the inverses of your columns and of
+the UTxO part in one transaction, and deletes the records. After it, your
+column, the UTxO set, the address root and the asset root are those of the
+target block. Use it instead of calling the Runner's `rollbackTo` on an
+embedded store; the reason is the last point below.
 
-Postcondition of `rollbackTo`:
+Postcondition of `storeRollbackTo`:
 
 - `RollbackSucceeded n`: the state is that of the target block, as in the
   paragraph above.
@@ -146,18 +153,33 @@ Postcondition of `rollbackTo`:
   the retained window, or was restored rather than followed): the state is
   unchanged and the caller has to rebuild the store.
 - A record that cannot be decoded, between the target and the tip or the
-  target's own: the rollback fails with `UnreadableRollbackRecord` inside its transaction and
+  target's own: the rollback fails with `UnreadableRollbackRecord` and
   nothing of it is written. The column library reports an entry it cannot
   decode as the end of the column, and the chain follower's rollback stops at
-  the end of the column and reports success, so without this the rollback
-  would report success with part of the blocks undone. The codecs of the
-  embedded rollback column therefore never report absence for a present
-  entry. A record before the target is not read and cannot fail the
-  rollback.
+  the end of the column and reports success, so without a check the
+  rollback would report success with part of the blocks undone.
+  `storeRollbackTo` therefore walks the raw records the rollback will read
+  before it reads any through a cursor, and raises the failure when one
+  cannot be decoded, still inside the transaction. The check has its own
+  iterator, which is released whatever happens, so refusing a rollback any
+  number of times leaves no native iterator behind. A record before the
+  target is not read and cannot fail the rollback.
+- The codecs of the embedded rollback column also never report absence for
+  a present entry, so the Runner's own `rollbackTo` cannot report success
+  through an unreadable record either: it fails with the same exception.
+  It does so while the column library's cursor is running, and that cursor
+  releases its iterator only when its program returns, so each such failure
+  leaks one native iterator. That is why `storeRollbackTo` is the call to
+  use.
+
+A store written by an earlier revision of this surface, before the rollback
+record was made complete or rejected, holds records in the earlier encoding.
+Those records are not read as records: the store is refused when a rollback
+needs them, and has to be recreated.
 
 ```mermaid
 sequenceDiagram
-    participant R as Runner (rollbackTo)
+    participant R as storeRollbackTo
     participant S as Store (one write batch)
     R->>S: records after the target, newest first
     loop each rolled back block
@@ -222,7 +244,7 @@ package builds both stores (`Embed.Smoke` and `Embed.Smoke.Plain`).
 |------|----------|-------|
 | open | `withRocksDBFamilies`, `openEmbeddedStore` | recovers an interrupted journal replay, takes the KVOnly operations, writes the sentinel rollback point of a new store |
 | follow | `processBlock` with `embeddedBackend` | one transaction per block |
-| roll back | `rollbackTo EmbeddedRollbacks` | one transaction |
+| roll back | `storeRollbackTo` | one transaction; refuses unreadable records |
 | read | `storeRead` | one snapshot per transaction |
 | close | leave `withRocksDBFamilies` | the database handle is closed |
 | reopen | `withRocksDBFamilies`, `openEmbeddedStore` | the state and the checkpoint are preserved; the sentinel is not rewritten |
@@ -235,7 +257,10 @@ journal replay chunks) to the tracer you give it.
 A reopened store holds the state and the checkpoint it was closed with. The
 embedder restarts its own follower from the stored tip (`embeddedTip`) as the
 intersection with the chain, and must not apply again the last block that
-is already committed: that block is in the store, in every column.
+is already committed: that block is in the store, in every column. If the node no longer accepts the stored tip as an intersection (the
+chain forked while the embedder was offline), the embedder has to handle
+that: the store does not, and a rollback to a point the store never followed
+returns `RollbackImpossible`.
 
 ### Root metadata
 
