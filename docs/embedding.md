@@ -122,6 +122,14 @@ tip is within the stability window. The embedded backend pairs both phases:
 `toFollowing` runs the transition of the UTxO part (the journal replay) and
 then yours. Your backend decides what it writes while restoring.
 
+Blocks restored before the transition store no inverse and no root
+metadata: their rollback record is a bare checkpoint, and they cannot be
+rolled back. The address tree is not maintained while restoring; it is
+built by the journal replay at the transition, so address roots and address
+proofs exist only from the transition to following on. (The asset tree is
+written during restoration, but a store in restoration has no rollback and
+no root metadata to check it against.)
+
 ## One rollback
 
 The Runner's `rollbackTo EmbeddedRollbacks following count target` reads
@@ -129,6 +137,23 @@ the stored records after the target, applies the inverses of your columns
 and of the UTxO part in one transaction, and deletes the records. After it,
 your column, the UTxO set, the address root and the asset root are those of
 the target block.
+
+Postcondition of `rollbackTo`:
+
+- `RollbackSucceeded n`: the state is that of the target block, as in the
+  paragraph above.
+- `RollbackImpossible` (the target has no stored record: it is older than
+  the retained window, or was restored rather than followed): the state is
+  unchanged and the caller has to rebuild the store.
+- A record that cannot be decoded, between the target and the tip or the
+  target's own: the rollback fails with `UnreadableRollbackRecord` inside its transaction and
+  nothing of it is written. The column library reports an entry it cannot
+  decode as the end of the column, and the chain follower's rollback stops at
+  the end of the column and reports success, so without this the rollback
+  would report success with part of the blocks undone. The codecs of the
+  embedded rollback column therefore never report absence for a present
+  entry. A record before the target is not read and cannot fail the
+  rollback.
 
 ```mermaid
 sequenceDiagram
@@ -159,7 +184,10 @@ storeRead store $ do
     pure (tip, address, asset, mine)
 ```
 
-`embeddedTip` is the point of the last block the snapshot holds. Pass it to
+`embeddedTip` is the point of the last block the snapshot holds. In a store that has not yet
+left restoration the address tree has no root, so an address query has no
+proof to check until the first block is followed; see
+[Restoring and following](#restoring-and-following). Pass the tip to
 the asset query: the query copies the point it is given into its answer and
 never checks it (see [Asset index](asset-index.md)). Reads through separate
 transactions are **not** one snapshot: the example test keeps a control that
@@ -196,15 +224,24 @@ package builds both stores (`Embed.Smoke` and `Embed.Smoke.Plain`).
 | follow | `processBlock` with `embeddedBackend` | one transaction per block |
 | roll back | `rollbackTo EmbeddedRollbacks` | one transaction |
 | read | `storeRead` | one snapshot per transaction |
-| close | leave `withRocksDBFamilies` | the database handle is closed; a reopened store resumes at its last block |
+| close | leave `withRocksDBFamilies` | the database handle is closed |
+| reopen | `withRocksDBFamilies`, `openEmbeddedStore` | the state and the checkpoint are preserved; the sentinel is not rewritten |
 
 `openEmbeddedStore` reports `EmbedEvent` values (recovery started and done,
 journal replay chunks) to the tracer you give it.
 
+### Reopening
+
+A reopened store holds the state and the checkpoint it was closed with. The
+embedder restarts its own follower from the stored tip (`embeddedTip`) as the
+intersection with the chain, and must not apply again the last block that
+is already committed: that block is in the store, in every column.
+
 ### Root metadata
 
-The rollback record of each block carries the block hash and the address
-root after the block, as in the service. `Store.queryHistory
+The rollback record of each followed block carries the block hash and the
+address root after the block, as in the service; restored blocks carry
+none. `Store.queryHistory
 EmbeddedRollbacks` returns them. The asset root is read from the asset tree
 (`assetRootHash`) in the snapshot you query.
 
