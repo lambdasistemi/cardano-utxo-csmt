@@ -66,7 +66,7 @@ import ChainFollower.Runner
     , processBlock
     , rollbackTo
     )
-import Control.Exception (Exception, throwIO, try)
+import Control.Exception (Exception, SomeException, throwIO, try)
 import Control.Lens (review)
 import Control.Monad (replicateM_, when)
 import Control.Monad.IO.Class (MonadIO, liftIO)
@@ -87,7 +87,7 @@ import Database.KV.Database
     , Pos (..)
     , QueryIterator (..)
     )
-import Database.RocksDB (DB (..), putCF)
+import Database.RocksDB (DB (..), deleteCF, putCF)
 import Embed.Smoke
     ( AddressEntry (..)
     , AddressReads (..)
@@ -514,6 +514,23 @@ spec = do
                     -- nothing of the rollback was written
                     observeSmokeState store >>= (`shouldBe` before)
 
+        it
+            "refuses to roll back when a record between the target and the tip is missing"
+            $ withSystemTempDirectory "embed-smoke"
+            $ \dir ->
+                withSmokeDatabase dir $ \db store -> do
+                    phase <- freshSmoke store >>= followSmoke store chain
+                    before <- observeSmokeState store
+                    removeRecord db 4
+                    result <- try @SomeException (rollBackSmoke store 3 phase)
+                    -- undoing blocks 6 and 5 and stopping would leave a state
+                    -- that matches no chain point
+                    either
+                        (const (pure ()))
+                        (\r -> fail ("reported " <> show (fst r)))
+                        result
+                    observeSmokeState store >>= (`shouldBe` before)
+
         it "rolls back when only a record before the target is unreadable"
             $ withSystemTempDirectory "embed-smoke"
             $ \dir -> do
@@ -665,3 +682,11 @@ counting opened closed database@Database{newIterator, withSnapshot} =
         , withSnapshot = \act ->
             withSnapshot (act . counting opened closed)
         }
+
+-- | Remove the stored rollback record of block @n@.
+removeRecord :: DB -> Int -> IO ()
+removeRecord db n =
+    deleteCF
+        db
+        (last (columnFamilies db))
+        (review (withSentinelPrism (slotP prisms)) (Value (point n)))
