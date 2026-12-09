@@ -27,7 +27,9 @@ module Embed.Smoke.Fixture
       -- * Reading back
     , Observed (..)
     , observeCommon
+    , observeState
     , observeSmoke
+    , observeSmokeState
     )
 where
 
@@ -314,6 +316,25 @@ observeCommon
         LazyByteString
         Observed
 observeCommon = do
+    state <- observeState
+    points <- length <$> Store.queryHistory EmbeddedRollbacks
+    pure state{observedPoints = points}
+
+{- | The observation without the rollback history: it reads no rollback
+record but the last one, so it can be taken of a store that holds an
+unreadable record. The number of points is left at zero.
+-}
+observeState
+    :: (GCompare ext)
+    => EmbeddedTransaction
+        ext
+        inv
+        Point
+        Hash
+        LazyByteString
+        LazyByteString
+        Observed
+observeState = do
     outputs <-
         mapM
             (mapColumns InUtxo . query KVCol . outputKey)
@@ -322,14 +343,13 @@ observeCommon = do
     addressRoot <- mapColumns InUtxo (queryMerkleRoot hashing)
     assetRoot <- mapColumns InUtxo (assetRootHash assetTreeOps)
     tip <- embeddedTip
-    points <- length <$> Store.queryHistory EmbeddedRollbacks
     pure
         Observed
             { observedOutputs = outputs
             , observedAddressRoot = addressRoot
             , observedAssetRoot = assetRoot
             , observedTip = tip
-            , observedPoints = points
+            , observedPoints = 0
             , observedTransactions = []
             }
 
@@ -337,5 +357,12 @@ observeCommon = do
 observeSmoke :: SmokeStore -> IO Observed
 observeSmoke store = storeRead store $ do
     observed <- observeCommon
+    transactions <- mapM (transactionRead . txId) [1 .. 9]
+    pure observed{observedTransactions = transactions}
+
+-- | The observation of the store with transactions, without the history.
+observeSmokeState :: SmokeStore -> IO Observed
+observeSmokeState store = storeRead store $ do
+    observed <- observeState
     transactions <- mapM (transactionRead . txId) [1 .. 9]
     pure observed{observedTransactions = transactions}

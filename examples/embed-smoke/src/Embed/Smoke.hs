@@ -15,6 +15,7 @@ module Embed.Smoke
     , SmokePhase
 
       -- * Lifecycle
+    , withSmokeDatabase
     , withSmokeStore
     , smokeBackend
 
@@ -85,14 +86,14 @@ import Cardano.UTxOCSMT.Ouroboros.Types (Point)
 import ChainFollower.Backend (Init)
 import ChainFollower.Runner (Phase)
 import Control.Lens (iso, view)
-import Control.Monad (forM, (>=>))
+import Control.Monad (forM)
 import Control.Tracer (nullTracer)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy (LazyByteString)
 import Data.ByteString.Lazy qualified as BL
 import Data.Maybe (fromMaybe)
 import Database.KV.Transaction (mapColumns)
-import Database.RocksDB (BatchOp, ColumnFamily)
+import Database.RocksDB (BatchOp, ColumnFamily, DB)
 import Embed.Smoke.Transactions
     ( TransactionBlock
     , TransactionColumns
@@ -155,11 +156,15 @@ type SmokePhase =
 
 -- | Open a database for the store, open the store, run the action.
 withSmokeStore :: FilePath -> (SmokeStore -> IO a) -> IO a
-withSmokeStore path action =
+withSmokeStore path action = withSmokeDatabase path (const action)
+
+-- | The same, with the database handle for the action to see.
+withSmokeDatabase :: FilePath -> (DB -> SmokeStore -> IO a) -> IO a
+withSmokeDatabase path action =
     withRocksDBFamilies
         path
         (embeddedFamilies transactionFamilies)
-        (openEmbeddedStore nullTracer config >=> action)
+        (\db -> openEmbeddedStore nullTracer config db >>= action db)
   where
     config =
         EmbeddedConfig

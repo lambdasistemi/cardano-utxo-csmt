@@ -94,6 +94,7 @@ test-suite embed-smoke-test
     , chain-follower
     , contra-tracer
     , hspec
+    , lens
     , mts:csmt
     , rocksdb-haskell-jprupp
     , rocksdb-kv-transactions:kv-transactions

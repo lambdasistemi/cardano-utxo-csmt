@@ -18,6 +18,7 @@ module Cardano.UTxOCSMT.Application.Database.Embed
     , embeddedCodecs
     , embeddedRollbackPrism
     , embeddedFamilies
+    , UnreadableRollbackRecord (..)
 
       -- * Blocks and backend
     , EmbeddedBlock (..)
@@ -77,13 +78,21 @@ import ChainFollower.Backend
     )
 import ChainFollower.Rollbacks.Column (RollbackKV)
 import ChainFollower.Rollbacks.Store qualified as Store
-import Control.Lens (Iso', Prism', type (:~:) (Refl))
+import Control.Exception (Exception (..), throw)
+import Control.Lens
+    ( Iso'
+    , Prism'
+    , preview
+    , prism'
+    , review
+    , type (:~:) (Refl)
+    )
 import Control.Monad (when)
 import Control.Monad.IO.Class (MonadIO)
 import Control.Tracer (Tracer, traceWith)
 import Data.ByteString (ByteString)
 import Data.Dependent.Map qualified as DMap
-import Data.Maybe (isNothing)
+import Data.Maybe (fromMaybe, isNothing)
 import Database.KV.Database (mkColumns)
 import Database.KV.RocksDB (mkRocksDBDatabase)
 import Database.KV.Transaction
@@ -176,19 +185,52 @@ embeddedCodecs prisms'@Prisms{slotP, hashP, keyP, valueP} invP callerCodecs =
             <> (callerEntry <$> DMap.toList callerCodecs)
             <> [ EmbeddedRollbacks
                     :=> Codecs
-                        { keyCodec = withSentinelPrism slotP
+                        { keyCodec =
+                            loud "key" (withSentinelPrism slotP)
                         , valueCodec =
-                            embeddedRollbackPrism
-                                hashP
-                                keyP
-                                valueP
-                                invP
+                            loud "record"
+                                $ embeddedRollbackPrism
+                                    hashP
+                                    keyP
+                                    valueP
+                                    invP
                         }
                ]
         )
   where
     utxoEntry (k :=> c) = InUtxo k :=> c
     callerEntry (k :=> c) = InCaller k :=> c
+
+{- | A key or a record of the embedded rollback column that is present and
+cannot be decoded.
+
+Cursors of the column library report an entry they cannot decode as the
+end of the column, and the chain follower's rollback stops walking at the
+end of the column and reports success. The codecs of the embedded
+rollback column therefore never report absence for a present entry: they
+return a value that raises this exception when it is used. A rollback
+that needs such a record fails with it, in its transaction, so nothing of
+the rollback is written.
+-}
+newtype UnreadableRollbackRecord
+    = UnreadableRollbackRecord String
+    deriving stock (Eq, Show)
+
+instance Exception UnreadableRollbackRecord where
+    displayException (UnreadableRollbackRecord what) =
+        "the embedded rollback column holds a "
+            <> what
+            <> " that cannot be decoded"
+
+-- | A codec that raises 'UnreadableRollbackRecord' instead of failing.
+loud :: String -> Prism' ByteString a -> Prism' ByteString a
+loud what codec =
+    prism'
+        (review codec)
+        ( Just
+            . fromMaybe (throw (UnreadableRollbackRecord what))
+            . preview codec
+        )
 
 {- | Names of the column families that follow the service's, in order:
 the caller's, then the embedded rollbacks.

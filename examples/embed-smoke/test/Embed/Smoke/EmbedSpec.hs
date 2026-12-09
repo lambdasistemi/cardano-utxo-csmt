@@ -20,6 +20,7 @@ import Cardano.UTxOCSMT.Application.Database.Embed
     ( EmbeddedBlock (..)
     , EmbeddedColumns (..)
     , EmbeddedStore (..)
+    , UnreadableRollbackRecord (..)
     , embeddedBackend
     , embeddedTip
     )
@@ -31,6 +32,10 @@ import Cardano.UTxOCSMT.Application.Database.Implementation.AssetTree
     )
 import Cardano.UTxOCSMT.Application.Database.Implementation.Columns
     ( Columns (..)
+    , Prisms (..)
+    )
+import Cardano.UTxOCSMT.Application.Database.Implementation.RollbackPoint
+    ( withSentinelPrism
     )
 import Cardano.UTxOCSMT.Application.Database.Implementation.Transaction
     ( CSMTContext (..)
@@ -44,6 +49,7 @@ import Cardano.UTxOCSMT.Application.Run.Config
     ( armageddonParams
     , assetTreeOps
     , context
+    , prisms
     , slotHash
     , withRocksDB
     )
@@ -61,6 +67,7 @@ import ChainFollower.Runner
     , rollbackTo
     )
 import Control.Exception (Exception, throwIO, try)
+import Control.Lens (review)
 import Control.Monad (when)
 import Control.Monad.IO.Class (MonadIO, liftIO)
 import Control.Tracer (nullTracer)
@@ -69,6 +76,7 @@ import Data.ByteString.Lazy (LazyByteString)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.List (sortOn)
 import Data.Maybe (isJust)
+import Database.RocksDB (DB (..), putCF)
 import Embed.Smoke
     ( AddressEntry (..)
     , AddressReads (..)
@@ -81,6 +89,7 @@ import Embed.Smoke
     , smokeBackend
     , transactionRead
     , verifyAddressEntry
+    , withSmokeDatabase
     , withSmokeStore
     )
 import Embed.Smoke.Fixture
@@ -479,6 +488,38 @@ spec = do
                                 `shouldBe` False
                         _ -> fail "expected outputs at both addresses"
 
+        it "refuses to roll back through a record it cannot read"
+            $ withSystemTempDirectory "embed-smoke"
+            $ \dir ->
+                withSmokeDatabase dir $ \db store -> do
+                    phase <- freshSmoke store >>= followSmoke store chain
+                    before <- observeSmokeState store
+                    corruptRecord db 4
+                    failure <- try (rollBackSmoke store 3 phase)
+                    case failure of
+                        Left (UnreadableRollbackRecord _) -> pure ()
+                        Right (result, _) ->
+                            fail
+                                $ "the rollback reported "
+                                    <> show result
+                                    <> " through a record it cannot read"
+                    -- nothing of the rollback was written
+                    observeSmokeState store >>= (`shouldBe` before)
+
+        it "rolls back when only a record before the target is unreadable"
+            $ withSystemTempDirectory "embed-smoke"
+            $ \dir -> do
+                independent <-
+                    smokeAfter (dir <> "/independent") 4 $ \store _ ->
+                        observeSmokeState store
+                withSmokeDatabase (dir <> "/corrupted") $ \db store -> do
+                    phase <- freshSmoke store >>= followSmoke store chain
+                    -- never read by this rollback: it stops at the target
+                    corruptRecord db 3
+                    (result, _) <- rollBackSmoke store 4 phase
+                    result `shouldBe` RollbackSucceeded 2
+                    observeSmokeState store >>= (`shouldBe` independent)
+
         it "keeps the store usable after a failing reader"
             $ withSystemTempDirectory "embed-smoke"
             $ \dir ->
@@ -544,3 +585,14 @@ spec = do
                 service <- serviceRoots (dir <> "/service") 6
                 (observedAddressRoot plain, observedAssetRoot plain)
                     `shouldBe` service
+
+{- | Overwrite the stored rollback record of block @n@ with bytes that are
+not a record.
+-}
+corruptRecord :: DB -> Int -> IO ()
+corruptRecord db n =
+    putCF
+        db
+        (last (columnFamilies db))
+        (review (withSentinelPrism (slotP prisms)) (Value (point n)))
+        "not a record"
