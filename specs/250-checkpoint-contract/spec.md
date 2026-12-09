@@ -20,7 +20,7 @@ The follower alone creates, advances, replaces and retires logical checkpoints. 
 
 Every successful answer binds network, slot, block hash, commitment scheme and root. Output reference, exact output bytes and proof must belong to that same state. A same-slot replacement block has a different identity. Network is part of the point; it is not inferred from a response's slot or hash. A scheme identifier includes its version and commitment/key/value encoding, rather than naming only the hash algorithm.
 
-The existing address-prefixed commitment remains the compatibility baseline. Its versioned identifier has not been approved. [The current source](https://github.com/lambdasistemi/cardano-utxo-csmt/blob/f513705a94f5d089427a4eb0e00f6da0ee06ad2c/application/Cardano/UTxOCSMT/Application/Run/Config.hs) supplies hashing and codecs but no complete checkpoint identity envelope. This draft must not imply such an envelope exists.
+The existing address-prefixed commitment remains the compatibility baseline. Its versioned identifier has not been approved. [The current source](https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/application/Cardano/UTxOCSMT/Application/Run/Config.hs) supplies hashing and codecs but no complete checkpoint identity envelope. This draft must not imply such an envelope exists.
 
 Anchor roots and ledger data/proof views make different claims. Retaining a root does not retain the values or tree nodes needed to serve it. Verification uses a separately accepted catalogue/reference root, never whichever root the response supplies. This milestone does not add signing or make the ledger its own trust authority.
 
@@ -41,6 +41,31 @@ Publishing a view must expose follower position, catalogue identity, values and 
 Rollback removes the suffix and its advertised identities. A replacement suffix cannot reuse an old hash identity for new state, even at equal slots. Existing proof bytes can remain historical evidence; they do not establish continued canonicality. The exact point where an active read becomes expired or abandoned, and whether captured bytes may finish after retirement, require a ruling consistent with Lockness session semantics.
 
 The recommended restart rule invalidates all process-local read handles. After recovery, a caller acquires a fresh view only when catalogue, tree, values and follower position agree. Persistent handles are an alternative needing an explicit generation/revalidation model. Neither behavior is approved in this draft, and no old handle may silently rebind to a replacement or the tip.
+
+## Selected experiment candidate: follower-held RocksDB snapshots
+
+The candidate selected on 13 October 2026 for the first experiment keeps the existing mutable path-indexed tree and lets the follower hold RocksDB snapshots of the whole database at block boundaries. This is an experiment choice, not a production decision. Immutable or content-addressed node storage, application-level node reference counting and a new node collector are out of scope; a failed experiment yields findings or NO-GO, not a switch of design.
+
+```mermaid
+flowchart TD
+    F[Follower commits block N] -->|after commit| S[Capture snapshot for N]
+    S -->|catalogue entry| C[Point, hash, root of N]
+    F -->|block N + window| R[Release snapshot for N]
+    Q[Reader] -->|selects point| C
+    C -->|reads through| S
+```
+
+The follower captures a snapshot only after a block's transaction has committed, so the snapshot holds the values, the tree and the rollback records of that block and nothing else. The follower alone captures and releases; a query never captures a missing snapshot, never extends one and never moves the follower.
+
+**Snapshot count is not rollback depth.** Rollback depth is the block-count `k` that bounds following rollback records. The number of held snapshots (1, 2 or 10 in the first comparison) is a separate profile: snapshots are spread over the same block-count window, and ten is an initial experiment profile, not a publication policy. Which points the public catalogue advertises, and whether the oldest fence post is one of them, stays the open window decision below.
+
+**Snapshots do not survive a restart.** A RocksDB snapshot lives in process memory. After a crash or restart the durable state is the current database: tip values, tip tree, the following rollback records and the restoration markers. No earlier view exists until it is rebuilt.
+
+**Recovery rebuilds views by normal rollback and replay.** The direction is: recover durable state; invalidate every process-local read handle; hide every view that has not been rebuilt; persist a fixed recovery intent (origin tip, target boundary, phase, progress) before moving anything; roll back through the retained window with the regular follower rollback; replay forward from the node, capturing snapshots at the same spacing; publish views only from that fixed boundary. A second crash during recovery must resume from the persisted intent: it must neither rewind another full window nor claim snapshots that the first crash destroyed. Every required view is rebuilt from the same fixed boundary, or recovery refuses explicitly.
+
+**What normal rollback restores, by source.** In following mode each block stores its inverse operations; applying them goes through the full tree insert and delete operations, which update the values, the address tree and the asset tree together ([Backend.hs](https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/lib/Cardano/UTxOCSMT/Application/Database/Backend.hs), `applyInverse`). Restoration-phase blocks store no inverses, and the transition keeps one following record. So a full-window rollback is only possible once `k` following blocks have been committed since the transition; before that, views older than the first following block cannot be rebuilt. This is a source observation, not an executed rollback; the experiment must confirm that rollback restores the tree as well as the values and that the retained history covers recovery until it finishes.
+
+**What the experiment reports as properties.** Snapshot non-persistence, the cost of a full-window rollback and replay, tip recovery time separately from complete catalogue availability, and the on-disk cost of held snapshots (the retained-points curve: 0, 1, 2 and 10 snapshots over the same window, with tree, payload, rollback-record, log and temporary bytes separated). Passing recovery by reopening the latest database alone is not recovery.
 
 ## Successful absence and refusals
 
@@ -64,9 +89,12 @@ The pinned CSMT root returns `Nothing` when the root node is absent. No all-zero
 | --- | --- | --- |
 | Oldest advertised block | Include readable tip plus `k` predecessors | Exclude fence post; fewer advertised views |
 | Read finishes during retirement | Check logical availability at the successful completion point; refuse expired/abandoned | Return already captured bytes after retirement; must identify whether this is a storage read or a session read and align model |
-| Restart handle | Invalidate process-local handles | Persist with explicit generation and revalidation |
+| Restart handle | Invalidate process-local handles (the 13 October direction asks for this) | Persist with explicit generation and revalidation |
+| Visibility during recovery | Hide every view until replay from the fixed boundary reaches the pre-crash tip, then publish the rebuilt catalogue at once | Publish each view as replay rebuilds it, oldest first; the tip appears last |
+| Views older than the retained following history | Unavailable after a restart, refused by name; never claimed | Delay service until enough following history exists |
+| Snapshot spacing for publication | Not decided by the experiment; 1, 2 and 10 are comparison profiles only | Fix a count or spacing now; it would be chosen before measurement |
 | Empty commitment | Refuse proof-bearing acquisition when no compatible root exists | Define a versioned empty commitment with upstream compatibility evidence |
 | Scheme identity | Name the existing versioned address commitment explicitly | A new scheme is a separate compatibility decision |
 | Experiment budget | Approve or amend [the concrete proposal](experiment.json) before measurements | Choose a different target or workload before judging a candidate |
 
-The current slot-distance transition is an investigation boundary, not an authorized change to consensus or follower behavior. There is no physical storage selection in this ticket. [Lockness session behavior](https://github.com/lambdasistemi/lockness/blob/eddb716890d4ce1fd8d9d85e97ea2d8ff0e3c2a1/lean/Lockness/Session.lean) governs abandonment; conflicting choices require a Lockness-owned ruling/amendment before dependent behavior is accepted.
+The current slot-distance transition is an investigation boundary, not an authorized change to consensus or follower behavior. There is no physical storage selection in this ticket. [Lockness session behavior](https://github.com/lambdasistemi/lockness/blob/e2a98fde5e843aaba66e205f04b2da1992a0a7b9/lean/Lockness/Session.lean) governs abandonment; conflicting choices require a Lockness-owned ruling/amendment before dependent behavior is accepted.

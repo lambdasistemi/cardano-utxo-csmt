@@ -4,7 +4,7 @@
 
 As an engine implementer, you need a checkpoint's exact meaning, its source owner and the experiment's limits before writing a storage prototype. As a reviewer, you need to see which statements come from inspected source and which choices still need a ruling.
 
-This is a **draft contract**, prepared for [the checkpoint contract ticket](https://github.com/lambdasistemi/cardano-utxo-csmt/issues/250). Source observations are bound in [the inventory](sources.json). Window boundaries, read completion during retirement, restart handles, empty commitments, scheme naming and numerical limits remain unresolved. No engine, model conformance, storage winner or feasibility verdict is delivered by these documents.
+This is a **draft contract**, prepared for [the checkpoint contract ticket](https://github.com/lambdasistemi/cardano-utxo-csmt/issues/250). Source observations are bound in [the inventory](sources.json). Window boundaries, read completion during retirement, recovery visibility, empty commitments, scheme naming and numerical limits remain unresolved. The first experiment candidate is follower-held RocksDB snapshots over the existing tree, with restart rebuilding views by normal rollback and replay ([the contract](spec.md#selected-experiment-candidate-follower-held-rocksdb-snapshots)). No engine, model conformance, storage winner or feasibility verdict is delivered by these documents.
 
 ```mermaid
 flowchart TD
@@ -29,4 +29,4 @@ jq -e '.schema_version == 1 and .status == "draft-unverified" and all(.cases[]; 
 
 These commands check the documents' shape and honest unresolved state. They do not run checkpoint behavior or establish a performance limit. The acceptance manifest specifies the observations and controls for later executable cases; no checkpoint runner exists in this ticket.
 
-Run the repository's required `nix develop --quiet -c just ci` before push. At this base, the actual recipe is named `CI`; verify the command's outcome rather than assuming lowercase resolves. Setup failures and hosted CI remain separate from document parsing and source inspection.
+Run the repository's aggregate recipe `nix develop --quiet -c just CI` before push. Setup failures and hosted CI remain separate from document parsing and source inspection.

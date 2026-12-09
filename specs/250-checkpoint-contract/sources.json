@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "status": "source-inventory-only",
-  "captured_at": "2026-10-13T11:26:41.107Z",
-  "csmt_base": "f513705a94f5d089427a4eb0e00f6da0ee06ad2c",
-  "model_revision": "eddb716890d4ce1fd8d9d85e97ea2d8ff0e3c2a1",
+  "captured_at": "2026-12-09T15:38:46.000Z",
+  "csmt_base": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
+  "model_revision": "e2a98fde5e843aaba66e205f04b2da1992a0a7b9",
   "planning_revision": "da1262fad677211830e03c25943106ff269fc48e",
   "freshness": {
     "source_revisions": "frozen",
@@ -81,7 +81,7 @@
     {
       "id": "genesis-units",
       "repository": "lambdasistemi/cardano-utxo-csmt",
-      "revision": "f513705a94f5d089427a4eb0e00f6da0ee06ad2c",
+      "revision": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
       "path": "lib/Cardano/UTxOCSMT/Bootstrap/Genesis.hs",
       "sha256": "c35c3a19f872566e36c405c25d44bd51c9fcc1f3e82700345cf300fd81e50bc2",
       "anchors": [
@@ -94,7 +94,7 @@
           "line": 13
         }
       ],
-      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/f513705a94f5d089427a4eb0e00f6da0ee06ad2c/lib/Cardano/UTxOCSMT/Bootstrap/Genesis.hs",
+      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/lib/Cardano/UTxOCSMT/Bootstrap/Genesis.hs",
       "fact": "Block-count k and ceiling(3k/f) slot window are distinct functions.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -102,34 +102,30 @@
     {
       "id": "startup-recovery",
       "repository": "lambdasistemi/cardano-utxo-csmt",
-      "revision": "f513705a94f5d089427a4eb0e00f6da0ee06ad2c",
+      "revision": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
       "path": "application/Cardano/UTxOCSMT/Application/Run/Main.hs",
-      "sha256": "b56c1344b01cef3e992e9a194e8764bef4e4186ef23e2fe18ff4f20c21d79988",
+      "sha256": "b9cc80c6a65533f806e9c865ade6bb534f2b5768647d6d563137b84c93d89a04",
       "anchors": [
         {
-          "symbol": "NeedsRecovery",
-          "line": 211
-        },
-        {
           "symbol": "setupSecurityParam",
-          "line": 244
+          "line": 205
         },
         {
           "symbol": "readCheckpoint",
-          "line": 74
+          "line": 68
         }
       ],
-      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/f513705a94f5d089427a4eb0e00f6da0ee06ad2c/application/Cardano/UTxOCSMT/Application/Run/Main.hs",
-      "fact": "Startup resolves MTS recovery, initializes restoration and reads stored point; no durable checkpoint read handles.",
+      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/application/Cardano/UTxOCSMT/Application/Run/Main.hs",
+      "fact": "Startup opens the store through Setup.openStore, initializes restoration and reads the stored point; no durable checkpoint read handles.",
       "evidence_class": "source-observation",
       "behavior_execution": null
     },
     {
       "id": "bootstrap-parameters",
       "repository": "lambdasistemi/cardano-utxo-csmt",
-      "revision": "f513705a94f5d089427a4eb0e00f6da0ee06ad2c",
+      "revision": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
       "path": "application/Cardano/UTxOCSMT/Application/Run/Setup.hs",
-      "sha256": "db6537bc37b884d1f62beb30ee317a736341ab75adc7c07bfd930af075668ebd",
+      "sha256": "aec9a760cc89c816720c111cfd7f2e7c953a273dd8f412ae599af80b984beeeb",
       "anchors": [
         {
           "symbol": "setupDB",
@@ -137,10 +133,10 @@
         },
         {
           "symbol": "genesisSecurityParam",
-          "line": 41
+          "line": 60
         }
       ],
-      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/f513705a94f5d089427a4eb0e00f6da0ee06ad2c/application/Cardano/UTxOCSMT/Application/Run/Setup.hs",
+      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/application/Cardano/UTxOCSMT/Application/Run/Setup.hs",
       "fact": "Genesis security parameter reaches setupSecurityParam; bootstrap config is separate from view availability.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -148,7 +144,7 @@
     {
       "id": "slot-transition",
       "repository": "lambdasistemi/cardano-utxo-csmt",
-      "revision": "f513705a94f5d089427a4eb0e00f6da0ee06ad2c",
+      "revision": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
       "path": "application/Cardano/UTxOCSMT/Application/Run/Application.hs",
       "sha256": "58fd3b634b60be86ab0a3f20f5f9f309102afa240ca70f82c97040da0b737173",
       "anchors": [
@@ -165,7 +161,7 @@
           "line": 27
         }
       ],
-      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/f513705a94f5d089427a4eb0e00f6da0ee06ad2c/application/Cardano/UTxOCSMT/Application/Run/Application.hs",
+      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/application/Cardano/UTxOCSMT/Application/Run/Application.hs",
       "fact": "Current transition compares blockSlot + securityParam against tipSlot; same parameter reaches record-count pruning.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -173,9 +169,9 @@
     {
       "id": "inverse-root-capture",
       "repository": "lambdasistemi/cardano-utxo-csmt",
-      "revision": "f513705a94f5d089427a4eb0e00f6da0ee06ad2c",
+      "revision": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
       "path": "lib/Cardano/UTxOCSMT/Application/Database/Backend.hs",
-      "sha256": "496d749de6515ff94113092da6d6249531b536804116e98864fb0b7b5ea79f87",
+      "sha256": "a9d8e5b1842bdb0adfcb61724bf854dd3458ba08d59be7c5274f1c3209fd003b",
       "anchors": [
         {
           "symbol": "createBackend",
@@ -183,14 +179,14 @@
         },
         {
           "symbol": "inverseOps",
-          "line": 183
+          "line": 209
         },
         {
           "symbol": "merkleRoot",
-          "line": 185
+          "line": 211
         }
       ],
-      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/f513705a94f5d089427a4eb0e00f6da0ee06ad2c/lib/Cardano/UTxOCSMT/Application/Database/Backend.hs",
+      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/lib/Cardano/UTxOCSMT/Application/Database/Backend.hs",
       "fact": "Full following updates values/tree, reverses inverses and returns block hash plus optional root; restoration is KVOnly.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -198,7 +194,7 @@
     {
       "id": "tree-operations",
       "repository": "lambdasistemi/cardano-utxo-csmt",
-      "revision": "f513705a94f5d089427a4eb0e00f6da0ee06ad2c",
+      "revision": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
       "path": "lib/Cardano/UTxOCSMT/Application/Database/Implementation/Transaction.hs",
       "sha256": "99941d6633ccb718e8ca8ac5f2b06224a795c83caf57f649f73274bf862e80a4",
       "anchors": [
@@ -215,7 +211,7 @@
           "line": 6
         }
       ],
-      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/f513705a94f5d089427a4eb0e00f6da0ee06ad2c/lib/Cardano/UTxOCSMT/Application/Database/Implementation/Transaction.hs",
+      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/lib/Cardano/UTxOCSMT/Application/Database/Implementation/Transaction.hs",
       "fact": "CSMT writes and roots share Transaction; KVOnly root is Nothing; MTS open/recovery seams are reused.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -223,16 +219,16 @@
     {
       "id": "root-catalogue",
       "repository": "lambdasistemi/cardano-utxo-csmt",
-      "revision": "f513705a94f5d089427a4eb0e00f6da0ee06ad2c",
+      "revision": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
       "path": "lib/Cardano/UTxOCSMT/Application/Database/Implementation/Query.hs",
-      "sha256": "4c79c013897affcbedce22d1205a9e319f5a36f4a5716aea10788fd955162ce2",
+      "sha256": "d9af9df80c028ab9094f45f37fae6050cc12b7ca77c2511a751f5f27000c9f18",
       "anchors": [
         {
           "symbol": "getAllMerkleRoots",
           "line": 4
         }
       ],
-      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/f513705a94f5d089427a4eb0e00f6da0ee06ad2c/lib/Cardano/UTxOCSMT/Application/Database/Implementation/Query.hs",
+      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/lib/Cardano/UTxOCSMT/Application/Database/Implementation/Query.hs",
       "fact": "Lists retained rpMeta from Rollbacks, including optional root, rather than retained query views.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -240,7 +236,7 @@
     {
       "id": "current-proof-read",
       "repository": "lambdasistemi/cardano-utxo-csmt",
-      "revision": "f513705a94f5d089427a4eb0e00f6da0ee06ad2c",
+      "revision": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
       "path": "application/Cardano/UTxOCSMT/Application/Run/Query.hs",
       "sha256": "e8b66a3d2f87b8a5a3bcf2f7d3e50d6aca6fdc8649d4bdcef935ff595c6369a4",
       "anchors": [
@@ -257,7 +253,7 @@
           "line": 2
         }
       ],
-      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/f513705a94f5d089427a4eb0e00f6da0ee06ad2c/application/Cardano/UTxOCSMT/Application/Run/Query.hs",
+      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/application/Cardano/UTxOCSMT/Application/Run/Query.hs",
       "fact": "Current output/proof and tip queried in one transaction; no requested-checkpoint argument. Origin is excluded from root response.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -265,9 +261,9 @@
     {
       "id": "commitment-context",
       "repository": "lambdasistemi/cardano-utxo-csmt",
-      "revision": "f513705a94f5d089427a4eb0e00f6da0ee06ad2c",
+      "revision": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
       "path": "application/Cardano/UTxOCSMT/Application/Run/Config.hs",
-      "sha256": "4d7b93166106518303f67f2dd003a434e820a7969acc06e67a672cd497bca2c9",
+      "sha256": "ce745f08b060db5bde85b948e95319cd12815b41164bd58e21e8ccb1c15b9343",
       "anchors": [
         {
           "symbol": "context",
@@ -275,14 +271,14 @@
         },
         {
           "symbol": "addressPrefix",
-          "line": 153
+          "line": 181
         },
         {
           "symbol": "hashHashing",
-          "line": 29
+          "line": 30
         }
       ],
-      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/f513705a94f5d089427a4eb0e00f6da0ee06ad2c/application/Cardano/UTxOCSMT/Application/Run/Config.hs",
+      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/application/Cardano/UTxOCSMT/Application/Run/Config.hs",
       "fact": "Existing commitment hashes address prefixes and output values; no versioned checkpoint scheme identity chosen here.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -290,7 +286,7 @@
     {
       "id": "concrete-transactions",
       "repository": "lambdasistemi/cardano-utxo-csmt",
-      "revision": "f513705a94f5d089427a4eb0e00f6da0ee06ad2c",
+      "revision": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
       "path": "lib/Cardano/UTxOCSMT/Application/Database/RocksDB.hs",
       "sha256": "285a68bed9ad5a9444c04cbbdc661c5be606c8a70433b0f1c875b98e6761d2a5",
       "anchors": [
@@ -303,7 +299,7 @@
           "line": 15
         }
       ],
-      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/f513705a94f5d089427a4eb0e00f6da0ee06ad2c/lib/Cardano/UTxOCSMT/Application/Database/RocksDB.hs",
+      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/lib/Cardano/UTxOCSMT/Application/Database/RocksDB.hs",
       "fact": "Guarded normal runner and unguarded replay runner delegate generic snapshot/batch work.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -311,7 +307,7 @@
     {
       "id": "dependency-pins",
       "repository": "lambdasistemi/cardano-utxo-csmt",
-      "revision": "f513705a94f5d089427a4eb0e00f6da0ee06ad2c",
+      "revision": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
       "path": "cabal.project",
       "sha256": "c219d2543564a2f19d76d0b34b241813768a5011e16df6ac74aa0c675bad2686",
       "anchors": [
@@ -320,7 +316,7 @@
           "line": 23
         }
       ],
-      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/f513705a94f5d089427a4eb0e00f6da0ee06ad2c/cabal.project",
+      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/cabal.project",
       "fact": "Pinned sources, including follower/MTS/transactions/RocksDB, are rebound without changing dependencies.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -499,7 +495,7 @@
     {
       "id": "model-types",
       "repository": "lambdasistemi/lockness",
-      "revision": "eddb716890d4ce1fd8d9d85e97ea2d8ff0e3c2a1",
+      "revision": "e2a98fde5e843aaba66e205f04b2da1992a0a7b9",
       "path": "lean/Lockness/Types.lean",
       "sha256": "2f6c2ca71055c71a445ef1761786be136d5febf6b42add5ee4dbc6c9fa415aeb",
       "anchors": [
@@ -524,7 +520,7 @@
           "line": 131
         }
       ],
-      "url": "https://github.com/lambdasistemi/lockness/blob/eddb716890d4ce1fd8d9d85e97ea2d8ff0e3c2a1/lean/Lockness/Types.lean",
+      "url": "https://github.com/lambdasistemi/lockness/blob/e2a98fde5e843aaba66e205f04b2da1992a0a7b9/lean/Lockness/Types.lean",
       "fact": "Full network/slot/hash point, scheme/bytes root and bound sessions; Refusal does not name engine-specific missing-output/resource causes.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -532,7 +528,7 @@
     {
       "id": "model-sessions",
       "repository": "lambdasistemi/lockness",
-      "revision": "eddb716890d4ce1fd8d9d85e97ea2d8ff0e3c2a1",
+      "revision": "e2a98fde5e843aaba66e205f04b2da1992a0a7b9",
       "path": "lean/Lockness/Session.lean",
       "sha256": "9d80cdcd2119f6b699dd0523add5d16808d9a4afdfeaaf2d70607f31b8320c91",
       "anchors": [
@@ -557,7 +553,7 @@
           "line": 136
         }
       ],
-      "url": "https://github.com/lambdasistemi/lockness/blob/eddb716890d4ce1fd8d9d85e97ea2d8ff0e3c2a1/lean/Lockness/Session.lean",
+      "url": "https://github.com/lambdasistemi/lockness/blob/e2a98fde5e843aaba66e205f04b2da1992a0a7b9/lean/Lockness/Session.lean",
       "fact": "acquire checks point, preserves offer; no correctness/availability premise. Expired/closed/abandoned reads refuse. Clock/lease/branch policy unchosen.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -565,7 +561,7 @@
     {
       "id": "model-ledger",
       "repository": "lambdasistemi/lockness",
-      "revision": "eddb716890d4ce1fd8d9d85e97ea2d8ff0e3c2a1",
+      "revision": "e2a98fde5e843aaba66e205f04b2da1992a0a7b9",
       "path": "lean/Lockness/Ledger.lean",
       "sha256": "091418653487bb09223beb90b7c6da44765032d8014b4a32014a82517e8632ea",
       "anchors": [
@@ -582,7 +578,7 @@
           "line": 28
         }
       ],
-      "url": "https://github.com/lambdasistemi/lockness/blob/eddb716890d4ce1fd8d9d85e97ea2d8ff0e3c2a1/lean/Lockness/Ledger.lean",
+      "url": "https://github.com/lambdasistemi/lockness/blob/e2a98fde5e843aaba66e205f04b2da1992a0a7b9/lean/Lockness/Ledger.lean",
       "fact": "Independently accepted checking root and point/binding/bytes checks; later asset/datum/completeness premises exceed checkpoint output scope.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -590,7 +586,7 @@
     {
       "id": "model-context",
       "repository": "lambdasistemi/lockness",
-      "revision": "eddb716890d4ce1fd8d9d85e97ea2d8ff0e3c2a1",
+      "revision": "e2a98fde5e843aaba66e205f04b2da1992a0a7b9",
       "path": "lean/Lockness/Context.lean",
       "sha256": "37777110f37c7c62240a349bfd785504f40211ad6fcb7af5cd4e33171ecd8261",
       "anchors": [
@@ -603,7 +599,7 @@
           "line": 16
         }
       ],
-      "url": "https://github.com/lambdasistemi/lockness/blob/eddb716890d4ce1fd8d9d85e97ea2d8ff0e3c2a1/lean/Lockness/Context.lean",
+      "url": "https://github.com/lambdasistemi/lockness/blob/e2a98fde5e843aaba66e205f04b2da1992a0a7b9/lean/Lockness/Context.lean",
       "fact": "Network and accepted scheme guard root acceptance.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -611,7 +607,7 @@
     {
       "id": "model-canonicality",
       "repository": "lambdasistemi/lockness",
-      "revision": "eddb716890d4ce1fd8d9d85e97ea2d8ff0e3c2a1",
+      "revision": "e2a98fde5e843aaba66e205f04b2da1992a0a7b9",
       "path": "lean/Lockness/Chain.lean",
       "sha256": "a08c2c9c1650b1bc2e5ab475f87a43dc17a87639af151f42218b80731531f60a",
       "anchors": [
@@ -624,7 +620,7 @@
           "line": 14
         }
       ],
-      "url": "https://github.com/lambdasistemi/lockness/blob/eddb716890d4ce1fd8d9d85e97ea2d8ff0e3c2a1/lean/Lockness/Chain.lean",
+      "url": "https://github.com/lambdasistemi/lockness/blob/e2a98fde5e843aaba66e205f04b2da1992a0a7b9/lean/Lockness/Chain.lean",
       "fact": "Canonical branch predicates distinguish retained evidence from current chain.",
       "evidence_class": "source-observation",
       "behavior_execution": null
@@ -698,6 +694,48 @@
       ],
       "url": "https://github.com/lambdasistemi/lockness/blob/da1262fad677211830e03c25943106ff269fc48e/specs/checkpoint-serving/github/publication.md",
       "fact": "Published adoption map, no pause release beyond this dispatch.",
+      "evidence_class": "source-observation",
+      "behavior_execution": null
+    },
+    {
+      "id": "store-open-recovery",
+      "repository": "lambdasistemi/cardano-utxo-csmt",
+      "revision": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
+      "path": "application/Cardano/UTxOCSMT/Application/Run/Setup.hs",
+      "sha256": "aec9a760cc89c816720c111cfd7f2e7c953a273dd8f412ae599af80b984beeeb",
+      "anchors": [
+        {
+          "symbol": "openStore",
+          "line": 277
+        },
+        {
+          "symbol": "NeedsRecovery",
+          "line": 293
+        }
+      ],
+      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/application/Cardano/UTxOCSMT/Application/Run/Setup.hs",
+      "fact": "Opening the store resolves MTS journal recovery before handing out KVOnly operations; it does not restore checkpoint views or read handles.",
+      "evidence_class": "source-observation",
+      "behavior_execution": null
+    },
+    {
+      "id": "inverse-restores-both-trees",
+      "repository": "lambdasistemi/cardano-utxo-csmt",
+      "revision": "75f99e02c7ef53de6d0ceab3545e7432742c0de9",
+      "path": "lib/Cardano/UTxOCSMT/Application/Database/Backend.hs",
+      "sha256": "a9d8e5b1842bdb0adfcb61724bf854dd3458ba08d59be7c5274f1c3209fd003b",
+      "anchors": [
+        {
+          "symbol": "createBackend",
+          "line": 127
+        },
+        {
+          "symbol": "applyInverse",
+          "line": 223
+        }
+      ],
+      "url": "https://github.com/lambdasistemi/cardano-utxo-csmt/blob/75f99e02c7ef53de6d0ceab3545e7432742c0de9/lib/Cardano/UTxOCSMT/Application/Database/Backend.hs",
+      "fact": "Following and inverse application go through the full tree insert and delete operations and update the asset tree in the same transaction, so normal rollback is written to restore values, address tree and asset tree together; restoration-phase blocks store no inverses.",
       "evidence_class": "source-observation",
       "behavior_execution": null
     }

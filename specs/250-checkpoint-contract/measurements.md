@@ -27,3 +27,7 @@ Proposed confirmation limits are at least 500 mutations/s and 50 blocks/s at 10 
 ## Decision
 
 Only [the feasibility ticket](https://github.com/lambdasistemi/cardano-utxo-csmt/issues/253) can decide GO or NO-GO from passing correctness receipts and repeated measurements against an approved, hash-bound envelope. Missing bounds, runnable cases, candidate identity, above-cache state or repetition evidence leave a verdict unavailable. A NO-GO records the limiting mechanism and bounded next alternative; it does not release hardening or asset/history work.
+
+## Retained-snapshot curve
+
+The selected candidate is measured first by its storage cost. Under one manifest and one seed, the existing full-tree follower runs with 0, 1, 2 and 10 follower-held snapshots spread over the same block-count window, for at least three window turnovers. Each sample attributes every byte of the database directory to one category: SST bytes per column family (tree, UTxO payloads, rollback records, others) taken from RocksDB's own records, write-ahead log, info logs, metadata, and unattributed or temporary files, adding up to the directory total. Live, peak and churn are reported per category. The zero-snapshot run is the baseline the other three are compared against. These runs measure storage cost only; they do not serve reads from snapshots and do not test restart. The packaged command and its receipts belong to [the baseline ticket](https://github.com/lambdasistemi/cardano-utxo-csmt/issues/251).
