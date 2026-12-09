@@ -70,6 +70,7 @@ import Cardano.UTxOCSMT.Application.Run.Application
     )
 import Cardano.UTxOCSMT.Application.Run.Config
     ( armageddonParams
+    , assetTreeOps
     , context
     , prisms
     , slotHash
@@ -322,6 +323,7 @@ withCsmtApp socketPath metricsTracer backendTracer restoreDelay replayDelay sync
                     combinedBackendTracer
                     mutationTracer
                     kvOnlyOps
+                    assetTreeOps
                     slotHash
         restoring <- Backend.start backendInit
         let initialPhase = InRestoration restoring

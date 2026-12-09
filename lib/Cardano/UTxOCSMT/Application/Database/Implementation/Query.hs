@@ -13,6 +13,9 @@ module Cardano.UTxOCSMT.Application.Database.Implementation.Query
     , getSkipSlot
     , setSkipSlot
     , clearSkipSlot
+    , hasAssetIndexMarker
+    , putAssetIndexMarker
+    , utxoSetIsEmpty
     )
 where
 
@@ -47,7 +50,7 @@ import Control.Lens (Iso', review)
 import Control.Monad.Trans (lift)
 import Data.ByteString (ByteString)
 import Data.List (stripPrefix)
-import Data.Maybe (catMaybes, fromMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
 import Data.Word (Word64)
 import Database.KV.Cursor
     ( Entry (..)
@@ -261,3 +264,22 @@ clearSkipSlot
 clearSkipSlot decodeSlot encodeSlot =
     modifyAppConfig decodeSlot encodeSlot $ \cfg ->
         cfg{configSkipSlot = Nothing}
+
+-- | Whether the store is marked as indexed by asset.
+hasAssetIndexMarker
+    :: (Monad m)
+    => Transaction m cf (Columns slot hash key value) op Bool
+hasAssetIndexMarker =
+    isJust <$> query ConfigCol AssetIndexKey
+
+-- | Mark the store as indexed by asset.
+putAssetIndexMarker
+    :: Transaction m cf (Columns slot hash key value) op ()
+putAssetIndexMarker = insert ConfigCol AssetIndexKey "v1"
+
+-- | Whether the UTxO column holds no entry.
+utxoSetIsEmpty
+    :: (Monad m)
+    => Transaction m cf (Columns slot hash key value) op Bool
+utxoSetIsEmpty =
+    iterating KVCol $ isNothing <$> firstEntry

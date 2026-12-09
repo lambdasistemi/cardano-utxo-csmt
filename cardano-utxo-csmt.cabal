@@ -167,9 +167,12 @@ library library
     Cardano.UTxOCSMT.Application.BlockFetch
     Cardano.UTxOCSMT.Application.ChainSync
     Cardano.UTxOCSMT.Application.ChainSyncN2C
+    Cardano.UTxOCSMT.Application.Database.AssetQuery
     Cardano.UTxOCSMT.Application.Database.Backend
     Cardano.UTxOCSMT.Application.Database.Implementation.AppConfig
     Cardano.UTxOCSMT.Application.Database.Implementation.Armageddon
+    Cardano.UTxOCSMT.Application.Database.Implementation.AssetKey
+    Cardano.UTxOCSMT.Application.Database.Implementation.AssetTree
     Cardano.UTxOCSMT.Application.Database.Implementation.Columns
     Cardano.UTxOCSMT.Application.Database.Implementation.CSMTCodecs
     Cardano.UTxOCSMT.Application.Database.Implementation.Query
@@ -207,6 +210,7 @@ library library
     , cardano-ledger-byron
     , cardano-ledger-conway
     , cardano-ledger-core
+    , cardano-ledger-mary
     , cardano-ledger-read
     , cardano-ledger-shelley
     , cardano-node-clients
@@ -302,7 +306,10 @@ test-suite unit-tests
     , bytestring
     , cardano-crypto-class
     , cardano-ledger-api
+    , cardano-ledger-binary
+    , cardano-ledger-conway
     , cardano-ledger-core
+    , cardano-ledger-mary
     , cardano-slotting
     , cardano-utxo-csmt:application
     , cardano-utxo-csmt:http
@@ -314,6 +321,7 @@ test-suite unit-tests
     , foldl
     , hspec
     , lens
+    , mts:csmt
     , opt-env-conf
     , ouroboros-network:api
     , QuickCheck
@@ -326,6 +334,7 @@ test-suite unit-tests
   type:               exitcode-stdio-1.0
   main-is:            main.hs
   other-modules:
+    Cardano.UTxOCSMT.Application.Database.Implementation.AssetKeySpec
     Cardano.UTxOCSMT.Application.Database.Implementation.RollbackPointSpec
     Cardano.UTxOCSMT.Application.Database.InterfaceSpec
     Cardano.UTxOCSMT.Application.Metrics.TypesSpec
@@ -349,8 +358,10 @@ test-suite database-tests
     , cardano-crypto-class
     , cardano-ledger-api
     , cardano-ledger-babbage
+    , cardano-ledger-binary
     , cardano-ledger-conway
     , cardano-ledger-core
+    , cardano-ledger-mary
     , cardano-slotting
     , cardano-utxo-csmt:application
     , cardano-utxo-csmt:http
@@ -389,7 +400,12 @@ test-suite database-tests
   type:               exitcode-stdio-1.0
   main-is:            main.hs
   other-modules:
+    Cardano.UTxOCSMT.Application.Database.AddressGoldenSpec
+    Cardano.UTxOCSMT.Application.Database.AssetIndexExampleSpec
+    Cardano.UTxOCSMT.Application.Database.AssetQuerySpec
+    Cardano.UTxOCSMT.Application.Database.AssetTreeSpec
     Cardano.UTxOCSMT.Application.Database.E2ERunnerSpec
+    Cardano.UTxOCSMT.Application.Database.LegacyStoreSpec
     Cardano.UTxOCSMT.HTTP.ServerSpec
 
 test-suite cardano-utxo-csmt-integration-test

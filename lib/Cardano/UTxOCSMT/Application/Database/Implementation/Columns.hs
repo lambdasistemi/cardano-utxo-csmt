@@ -35,7 +35,10 @@ import Database.KV.Transaction
 import Text.Read (readMaybe)
 
 -- | Single key for application configuration
-data ConfigKey = AppConfigKey
+data ConfigKey
+    = AppConfigKey
+    | -- | Marks a store whose UTxO set is indexed by asset
+      AssetIndexKey
     deriving (Eq, Ord, Show)
 
 configKeyPrism :: Prism' ByteString ConfigKey
@@ -43,10 +46,12 @@ configKeyPrism = prism' encode decode
   where
     encode :: ConfigKey -> ByteString
     encode AppConfigKey = "app_config"
+    encode AssetIndexKey = "asset_index"
 
     decode :: ByteString -> Maybe ConfigKey
     decode bs
         | bs == "app_config" = Just AppConfigKey
+        | bs == "asset_index" = Just AssetIndexKey
         | otherwise = Nothing
 
 -- | Structure of the database used by this application
@@ -76,6 +81,9 @@ data Columns slot hash key value x where
                 (hash, Maybe hash)
             )
         -- ^ Rollback column for Runner API
+    AssetsCol
+        :: Columns slot hash key value (KV Key (Indirect hash))
+        -- ^ CSMT column for the asset tree (family @assets@)
 
 instance GEq (Columns slot hash key value) where
     geq KVCol KVCol = Just Refl
@@ -84,6 +92,7 @@ instance GEq (Columns slot hash key value) where
     geq JournalCol JournalCol = Just Refl
     geq MetricsCol MetricsCol = Just Refl
     geq Rollbacks Rollbacks = Just Refl
+    geq AssetsCol AssetsCol = Just Refl
     geq _ _ = Nothing
 
 instance GCompare (Columns slot hash key value) where
@@ -98,12 +107,17 @@ instance GCompare (Columns slot hash key value) where
     gcompare JournalCol JournalCol = GEQ
     gcompare JournalCol MetricsCol = GLT
     gcompare JournalCol Rollbacks = GLT
+    gcompare JournalCol AssetsCol = GLT
     gcompare JournalCol _ = GGT
     gcompare MetricsCol MetricsCol = GEQ
     gcompare MetricsCol Rollbacks = GLT
+    gcompare MetricsCol AssetsCol = GLT
     gcompare MetricsCol _ = GGT
     gcompare Rollbacks Rollbacks = GEQ
+    gcompare Rollbacks AssetsCol = GLT
     gcompare Rollbacks _ = GGT
+    gcompare AssetsCol AssetsCol = GEQ
+    gcompare AssetsCol _ = GGT
 
 -- | Prisms for serializing/deserializing keys and values
 data Prisms slot hash key value = Prisms
@@ -145,4 +159,5 @@ codecs Prisms{keyP, hashP, slotP, valueP} =
                 , valueCodec =
                     rollbackListPrism hashP keyP valueP
                 }
+        , AssetsCol :=> csmtCBORCodecs hashP
         ]

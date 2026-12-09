@@ -38,6 +38,9 @@ module Cardano.UTxOCSMT.Application.Database.Backend
 -- storing rollback points, rollbackTo, pruning.
 
 import CSMT.MTS (Ops, kvCommon, toFull)
+import Cardano.UTxOCSMT.Application.Database.Implementation.AssetTree
+    ( AssetTreeOps (..)
+    )
 import Cardano.UTxOCSMT.Application.Database.Implementation.Columns
     ( Columns (..)
     )
@@ -99,6 +102,16 @@ createBackend
         key
         value
         hash
+    -> AssetTreeOps
+        ( Transaction
+            m
+            cf
+            (Columns slot hash key value)
+            op
+        )
+        key
+        value
+        hash
     -> (slot -> hash)
     -> Backend.Init
         m
@@ -111,13 +124,22 @@ createBackend
         (slot, [Operation key value])
         [Operation key value]
         (hash, Maybe hash)
-createBackend backendTracer mutationTracer ops slotHash =
+createBackend backendTracer mutationTracer ops assetOps slotHash =
     Backend.Init
         { Backend.start =
             pure $ mkRestoring kvCSMTOps
         }
   where
     kvCSMTOps = kvCommonToCSMTOps (kvCommon ops)
+
+    -- The asset tree follows every change of the UTxO column, in the
+    -- same transaction, reading the replaced value before it goes.
+    putAsset k v = do
+        old <- query KVCol k
+        forM_ old (assetTreeDelete assetOps k)
+        assetTreeInsert assetOps k v
+    dropAsset k =
+        query KVCol k >>= mapM_ (assetTreeDelete assetOps k)
 
     mkRestoring csmtOps =
         Backend.Restoring
@@ -129,12 +151,14 @@ createBackend backendTracer mutationTracer ops slotHash =
                                 $ traceWith
                                     mutationTracer
                                     (RestoreInsert slot k v)
+                            putAsset k v
                             csmtInsert csmtOps k v
                         Delete k -> do
                             liftIO
                                 $ traceWith
                                     mutationTracer
                                     (RestoreDelete slot k)
+                            dropAsset k
                             csmtDelete csmtOps k
                     pure $ mkRestoring csmtOps
             , Backend.toFollowing = do
@@ -162,6 +186,7 @@ createBackend backendTracer mutationTracer ops slotHash =
                                     $ traceWith
                                         mutationTracer
                                         (FollowInsert slot k v)
+                                putAsset k v
                                 csmtInsert csmtOps k v
                                 pure [Delete k]
                             Delete k -> do
@@ -170,6 +195,7 @@ createBackend backendTracer mutationTracer ops slotHash =
                                         mutationTracer
                                         (FollowDelete slot k)
                                 mx <- query KVCol k
+                                forM_ mx (assetTreeDelete assetOps k)
                                 csmtDelete csmtOps k
                                 case mx of
                                     Nothing ->
@@ -197,8 +223,10 @@ createBackend backendTracer mutationTracer ops slotHash =
             , Backend.applyInverse =
                 \inverseOps ->
                     forM_ inverseOps $ \case
-                        Insert k v ->
+                        Insert k v -> do
+                            putAsset k v
                             csmtInsert csmtOps k v
-                        Delete k ->
+                        Delete k -> do
+                            dropAsset k
                             csmtDelete csmtOps k
             }

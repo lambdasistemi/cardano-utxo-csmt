@@ -36,6 +36,7 @@ import Cardano.UTxOCSMT.Application.Run.Application
     )
 import Cardano.UTxOCSMT.Application.Run.Config
     ( armageddonParams
+    , assetTreeOps
     , context
     , prisms
     , slotHash
@@ -144,6 +145,7 @@ spec = describe "Genesis chain sync" $ do
                                                 nullTracer
                                                 nullTracer
                                                 kvOnlyOps
+                                                assetTreeOps
                                                 slotHash
                                     restoring <-
                                         Backend.start
