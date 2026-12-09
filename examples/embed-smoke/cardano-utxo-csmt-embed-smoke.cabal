@@ -93,7 +93,6 @@ test-suite embed-smoke-test
     , contra-tracer
     , hspec
     , mts:csmt
-    , mts:csmt-verify
     , rocksdb-haskell-jprupp
     , rocksdb-kv-transactions:kv-transactions
     , serialise

@@ -391,7 +391,7 @@ openEmbeddedStore
 transaction that wrote a block itself must use that block's point.
 -}
 embeddedTip
-    :: (GCompare ext, Ord slot)
+    :: (GCompare ext)
     => EmbeddedTransaction
         ext
         inv

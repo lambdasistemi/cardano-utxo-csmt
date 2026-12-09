@@ -7,8 +7,7 @@ module Embed.Smoke.EmbedSpec
     )
 where
 
-import CSMT.Hashes (Hash, renderHash)
-import CSMT.Verify qualified as Verify
+import CSMT.Hashes (Hash)
 import Cardano.UTxOCSMT.Application.Database.AssetQuery
     ( AssetAnswer (..)
     , AssetQuery (..)
@@ -64,9 +63,11 @@ import Control.Tracer (nullTracer)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy (LazyByteString)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
+import Data.List (sortOn)
 import Data.Maybe (isJust)
 import Embed.Smoke
-    ( AddressReads (..)
+    ( AddressEntry (..)
+    , AddressReads (..)
     , SmokePhase
     , SmokeStore
     , SmokeTransaction
@@ -75,6 +76,7 @@ import Embed.Smoke
     , assetReads
     , smokeBackend
     , transactionRead
+    , verifyAddressEntry
     , withSmokeStore
     )
 import Embed.Smoke.Fixture
@@ -191,7 +193,7 @@ expectedTransactions n =
 -- ---------------------------------------------------------------------
 -- Reads of the snapshot test
 
-type FirstRead = (Maybe (WithSentinel Point), [(LazyByteString, LazyByteString)], Bool)
+type FirstRead = (Maybe (WithSentinel Point), [AddressEntry], Bool)
 
 type SecondRead =
     ( AssetAnswer Point LazyByteString Hash
@@ -203,13 +205,14 @@ type SecondRead =
 firstRead :: SmokeTransaction FirstRead
 firstRead = do
     tip <- embeddedTip
-    AddressReads{addressUtxos, addressProof, addressRoot} <-
+    AddressReads{addressEntries, addressRoot} <-
         addressReads (addressOf 1)
-    let verified = case (addressRoot, addressProof) of
-            (Just root, Just (_, proof)) ->
-                Verify.verifyInclusionProof (renderHash root) proof
-            _ -> False
-    pure (tip, addressUtxos, verified)
+    let verified =
+            not (null addressEntries)
+                && all
+                    (verifyAddressEntry (addressOf 1) addressRoot)
+                    addressEntries
+    pure (tip, addressEntries, verified)
 
 -- | An asset query at the given point, verified, and a transaction lookup.
 secondRead
@@ -388,6 +391,16 @@ spec = do
                                , baselineAssetVerified
                                , baselineTransaction
                                )
+                -- the entries are the outputs at the address, no other
+                sortOn fst [(entryOutput e, entryBytes e) | e <- address]
+                    `shouldBe` sortOn
+                        fst
+                        [ (outputKey n, outputBytes o)
+                        | o <- outputsOf chain
+                        , let n = outputNumber o
+                        , outputAddress o == 1
+                        , n `elem` unspentAfter (take 5 chain)
+                        ]
                 -- and every answer is bound to the snapshot's point
                 answerTip answer `shouldBe` tip
                 (addressVerified, assetVerified) `shouldBe` (True, True)
@@ -409,6 +422,47 @@ spec = do
                     `shouldNotBe` answerHolders baselineAnswer
                 (baselineTransaction, transaction)
                     `shouldBe` (Nothing, Just (txBytes 9))
+
+    it "refuses a proof that is not for the queried address and output" $
+        withSystemTempDirectory "embed-smoke" $ \dir ->
+            smokeAfter dir 5 $ \store _ -> do
+                (one, two, assetRoot) <- storeRead store $ do
+                    a <- addressReads (addressOf 1)
+                    b <- addressReads (addressOf 2)
+                    r <- observeCommon
+                    pure (a, b, observedAssetRoot r)
+                let root = addressRoot one
+                    verify = verifyAddressEntry
+                case (addressEntries one, addressEntries two) of
+                    (e : e' : _, f : _) -> do
+                        -- the proof of the queried output is accepted
+                        verify (addressOf 1) root e `shouldBe` True
+                        verify (addressOf 2) (addressRoot two) f
+                            `shouldBe` True
+                        -- the proof of an output at the other address
+                        verify (addressOf 1) root e{entryProof = entryProof f}
+                            `shouldBe` False
+                        -- and that output, proof included, under this address
+                        verify (addressOf 1) root f `shouldBe` False
+                        -- the proof of another output at the same address
+                        verify (addressOf 1) root e{entryProof = entryProof e'}
+                            `shouldBe` False
+                        -- bytes that are not the proved value
+                        verify (addressOf 1) root e{entryBytes = entryBytes e'}
+                            `shouldBe` False
+                        -- a reference that is not the proved key
+                        verify
+                            (addressOf 1)
+                            root
+                            e{entryOutput = entryOutput e'}
+                            `shouldBe` False
+                        -- a root that is not the snapshot's
+                        verify (addressOf 1) assetRoot e `shouldBe` False
+                        verify (addressOf 1) Nothing e `shouldBe` False
+                        -- no proof at all
+                        verify (addressOf 1) root e{entryProof = Nothing}
+                            `shouldBe` False
+                    _ -> fail "expected outputs at both addresses"
 
     it "keeps the store usable after a failing reader" $
         withSystemTempDirectory "embed-smoke" $ \dir ->

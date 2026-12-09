@@ -19,15 +19,20 @@ module Embed.Smoke
     , smokeBackend
 
       -- * Reads
+    , AddressEntry (..)
     , AddressReads (..)
     , addressReads
+    , verifyAddressEntry
     , assetReads
     , assetContext
     , transactionRead
     )
 where
 
-import CSMT.Hashes (Hash, generateInclusionProof)
+import CSMT.Hashes (Hash, generateInclusionProof, parseProof)
+import CSMT.Interface (FromKV (..))
+import CSMT.Proof.Insertion (InclusionProof (..))
+import CSMT.Proof.Insertion qualified as Proof
 import Cardano.UTxOCSMT.Application.Database.AssetQuery
     ( AssetAnswer
     , AssetContext (..)
@@ -79,11 +84,13 @@ import Cardano.UTxOCSMT.Application.Run.Config
 import Cardano.UTxOCSMT.Ouroboros.Types (Point)
 import ChainFollower.Backend (Init)
 import ChainFollower.Runner (Phase)
-import Control.Lens (iso)
+import Control.Lens (iso, view)
+import Control.Monad (forM)
 import Control.Tracer (nullTracer)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy (LazyByteString)
 import Data.ByteString.Lazy qualified as BL
+import Data.Maybe (fromMaybe)
 import Database.KV.Transaction (mapColumns)
 import Database.RocksDB (BatchOp, ColumnFamily)
 import Embed.Smoke.Transactions
@@ -184,31 +191,68 @@ smokeBackend store =
         slotHash
         transactionsBackend
 
+-- | One output at an address with the proof that it is a leaf of the tree.
+data AddressEntry = AddressEntry
+    { entryOutput :: LazyByteString
+    -- ^ The output reference
+    , entryBytes :: LazyByteString
+    -- ^ The stored output bytes
+    , entryProof :: Maybe ByteString
+    -- ^ Inclusion proof of the output; absent if the tree has none
+    }
+    deriving stock (Eq, Show)
+
 -- | What an address query answers.
 data AddressReads = AddressReads
-    { addressUtxos :: [(LazyByteString, LazyByteString)]
-    -- ^ Outputs at the address: reference and stored bytes
-    , addressProof :: Maybe (LazyByteString, ByteString)
-    -- ^ Inclusion proof of the first of them, with its bytes
+    { addressEntries :: [AddressEntry]
+    -- ^ Every output at the address, each with its own proof
     , addressRoot :: Maybe Hash
-    -- ^ The address root the proof is against
+    -- ^ The address root the proofs are against
     }
 
--- | The outputs at an address (raw address bytes), one proof and the root.
+-- | The outputs at an address (raw address bytes), each with a proof, and the root.
 addressReads :: ByteString -> SmokeTransaction AddressReads
 addressReads addressBytes = mapColumns InUtxo $ do
     let CSMTContext{fromKV, hashing} = context
     utxos <- queryByAddress fromKV (hashAddressKey addressBytes)
-    proof <- case utxos of
-        [] -> pure Nothing
-        (k, _) : _ -> generateInclusionProof fromKV KVCol CSMTCol k
+    entries <- forM utxos $ \(output, bytes) -> do
+        proved <- generateInclusionProof fromKV KVCol CSMTCol output
+        pure
+            AddressEntry
+                { entryOutput = output
+                , entryBytes = bytes
+                , entryProof = snd <$> proved
+                }
     root <- queryMerkleRoot hashing
-    pure
-        AddressReads
-            { addressUtxos = utxos
-            , addressProof = proof
-            , addressRoot = root
-            }
+    pure AddressReads{addressEntries = entries, addressRoot = root}
+
+{- | Does the proof show that this output, with these bytes, is a leaf of
+the address tree under this address and this root? The key the proof
+proves is the address key followed by the output reference, the value it
+proves is the leaf value of the bytes, and the root it computes is the
+trusted one. A proof of another output, of an output at another address
+or against another root is refused.
+-}
+verifyAddressEntry
+    :: ByteString
+    -- ^ The address that was queried, raw bytes
+    -> Maybe Hash
+    -- ^ The trusted address root
+    -> AddressEntry
+    -> Bool
+verifyAddressEntry
+    addressBytes
+    trusted
+    AddressEntry{entryOutput, entryBytes, entryProof} =
+    fromMaybe False $ do
+        root <- trusted
+        proof <- entryProof >>= parseProof
+        let FromKV{isoK, fromV} = fromKV context
+        pure
+            $ proofKey proof
+                == hashAddressKey addressBytes <> view isoK entryOutput
+                && proofValue proof == fromV entryBytes
+                && Proof.verifyInclusionProof (hashing context) root proof
 
 -- | How asset answers are built and checked for this store.
 assetContext :: AssetContext LazyByteString LazyByteString Hash
