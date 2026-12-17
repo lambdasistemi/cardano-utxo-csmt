@@ -42,24 +42,25 @@ blocks, and `Database.KV.Transaction` from `rocksdb-kv-transactions` for
 
 ## Columns and the transaction
 
-An embedded store has three groups of columns, in this order:
+An embedded store has four groups of columns, in this order:
 
 1. the seven column families of the service (`kv`, `csmt`, `config`,
    `journal`, `metrics`, `rollbacks`, `assets`), wrapped as `InUtxo`;
 2. your columns, wrapped as `InCaller`;
 3. one rollback column, `EmbeddedRollbacks`, whose record holds the inverses
-   of both.
+   of both;
+4. one head column, `EmbeddedHead`, holding the point of the newest record.
 
-The inverse of one followed block is an `EmbeddedInverse`: the point of the
-record stored before the block's own (`inversePrevious`), the operations
-that undo the UTxO set and both trees (`inverseUtxo`) and your inverse
-(`inverseCaller`).
+The inverse of one followed block is an `EmbeddedInverse`: the hash of the
+block's parent (`inverseParent`), the operations that undo the UTxO set and
+both trees (`inverseUtxo`) and your inverse (`inverseCaller`).
 
 ```haskell
 data EmbeddedColumns ext inv slot hash key value x
     = InUtxo   (Columns slot hash key value x)
     | InCaller (ext x)
     | EmbeddedRollbacks   -- inverses of the trees and of your columns
+    | EmbeddedHead        -- the point of the newest record
 ```
 
 `ext` is your own column type, with `GEq` and `GCompare` instances, exactly
@@ -76,7 +77,8 @@ records live in the embedded rollback column.
 
 Column families are paired with columns by position, so the database must be
 opened with the families in column order. `embeddedFamilies` returns the
-names that follow the service's seven (yours, then `embedded-rollbacks`) and
+names that follow the service's seven (yours, then `embedded-rollbacks` and
+`embedded-head`) and
 `withRocksDBFamilies` opens the database with them:
 
 ```haskell
@@ -108,22 +110,31 @@ sequenceDiagram
     C->>S: your columns (buffered)
     B-->>R: inverses of both, merkle root
     R->>S: rollback record (buffered)
+    B->>S: head: the block's point (buffered)
     R->>S: commit: one batch
 ```
 
-The block you pass is an `EmbeddedBlock`: the slot, the UTxO operations
-(`Insert` and `Delete` of output references), and your payload. An exception
-anywhere in the transaction (in the UTxO part, in your backend, in the
-rollback record) leaves the store as it was before the block.
+The block you pass is an `EmbeddedBlock`:
+
+- `embeddedSlot`: the block's point, the same one you give `processBlock`;
+- `embeddedParent`: the hash of the block before it, **as the block's header
+  names it**. Take it from the block, never from the store. For a block with
+  none before it, use the no-hash value of your `EmbeddedConfig`;
+- `embeddedOperations`: the UTxO operations (`Insert` and `Delete` of output
+  references);
+- `embeddedPayload`: what your backend receives.
+
+An exception anywhere in the transaction (in the UTxO part, in your backend,
+in the rollback record) leaves the store as it was before the block.
 
 The UTxO part runs first and yours second; the inverses are undone in the
 opposite order.
 
-The point of the record before is read inside the block's transaction,
-where the column library shows what was committed before the transaction
-began. `processBlock` gives every block its own transaction. A follower of
-your own that applies several blocks in one transaction records the wrong
-predecessor, and a later rollback across those blocks is refused.
+Before a followed block is applied, the store checks that the newest rollback
+record is the one the head names, and refuses the block with `HeadMismatch`
+when it is not. So a block is never recorded on top of a lost record.
+`processBlock` gives every block its own transaction; a second block in the
+same transaction is refused the same way.
 
 ### Restoring and following
 
@@ -150,16 +161,18 @@ no root metadata to check it against.)
 
 `storeRollbackTo store following count target` is the chain follower's
 `rollbackTo EmbeddedRollbacks`, run in the writer's transaction and preceded
-by a check of the records it will use. It checks the records from the tip
-down to the target, then applies the inverses of your columns and of the
-UTxO part in one transaction, and deletes the records after the target.
-After it, your column, the UTxO set, the address root and the asset root are
-those of the target block. Use it instead of calling the Runner's
-`rollbackTo` on an embedded store; the last two points below say why.
+by checks of what it will use. It then applies the inverses of your columns
+and of the UTxO part in one transaction, deletes the records after the target
+and moves the head to the target. After it, your column, the UTxO set, the
+address root and the asset root are those of the target block. Use it instead
+of calling the Runner's `rollbackTo` on an embedded store; the last point
+below says why.
 
-The check: each record after the target must decode, and the record next
-below it must be the one it names. Nothing is undone before every record has
-passed.
+The checks, all made before anything is undone:
+
+1. the newest record is the one the head names;
+2. from the tip down to the target, each record decodes, and each record next
+   below another is of the block that one names as its parent.
 
 Postcondition of `storeRollbackTo`:
 
@@ -169,12 +182,17 @@ Postcondition of `storeRollbackTo`:
   the retained window, was restored rather than followed, or its own record
   is gone while every record after it is in place): the state is unchanged
   and the caller has to rebuild the store.
+- The newest record is not the one the head names: the rollback fails with
+  `HeadMismatch` and nothing of it is written. This is how a lost newest
+  record shows: the records below it are a consistent chain, so without the
+  head a rollback would keep the effects of the lost block.
 - A record is missing between the target and the tip, or a record after the
   target holds nothing to undo its block with: the rollback fails with
   `MissingRollbackRecord` and nothing of it is written. The chain follower's
   rollback alone walks whatever records are there, so it would undo the
   blocks on both sides of the gap, report success and leave a state that
-  matches no chain point.
+  matches no chain point. The same refusal answers a follower that skipped a
+  block: the next block names a parent that has no record.
 - A record that cannot be decoded, between the target and the tip or the
   target's own: the rollback fails with `UnreadableRollbackRecord` and
   nothing of it is written. The column library reports an entry it cannot
@@ -186,35 +204,35 @@ Postcondition of `storeRollbackTo`:
   own iterator, which is released whatever happens, so refusing a rollback
   any number of times leaves no native iterator behind. A record before the
   target is not decoded and cannot fail the rollback.
-- The codecs of the embedded rollback column also never report absence for
-  a present entry, so the Runner's own `rollbackTo` cannot report success
-  through an unreadable record either: it fails with the same exception.
-  It does so while the column library's cursor is running, and that cursor
-  releases its iterator only when its program returns, so each such failure
-  leaks one native iterator. It also does not look for missing records.
+- The Runner's own `rollbackTo` makes none of these checks except that it
+  cannot report success through an unreadable record: the codecs of the
+  embedded rollback column never report absence for a present entry, so it
+  fails with the same exception, and leaks one native iterator each time,
+  because it fails while the column library's cursor is running. It also
+  leaves the head where it was, so after it every block and rollback is
+  refused with `HeadMismatch`.
 
-Stores written before the present record encoding are not migrated and have
-to be recreated. Revisions of this surface from before it was released wrote
-two earlier encodings:
+A store that refuses with `HeadMismatch`, `MissingRollbackRecord` or
+`UnreadableRollbackRecord` has lost part of its history and has to be rebuilt.
 
-- records that nest the UTxO operations apart from your inverses: every
-  record is refused, the sentinel included, so `openEmbeddedStore` fails
-  with `UnreadableRollbackRecord`;
-- records without the point of the record before: the records of followed
-  blocks are refused, so opening fails when the latest record is one of
-  them. A store that never followed a block holds no such record and opens.
+Stores written by earlier revisions of this surface, before it was released,
+have no head column and do not open: RocksDB refuses them with
+`Column family not found: embedded-head`. They are not migrated and have to
+be recreated.
 
 ```mermaid
 sequenceDiagram
     participant R as storeRollbackTo
     participant S as Store (one write batch)
-    R->>S: check: each record decodes and names the one below it
+    R->>S: check: the newest record is the head's
+    R->>S: check: each record decodes and its parent is next below
     R->>S: records after the target, newest first
     loop each rolled back block
         R->>S: undo your columns
         R->>S: undo UTxO set and both trees
         R->>S: delete the record
     end
+    R->>S: head: the target (buffered)
     R->>S: commit: one batch
 ```
 
@@ -273,8 +291,8 @@ package builds both stores (`Embed.Smoke` and `Embed.Smoke.Plain`).
 | Step | Function | Notes |
 |------|----------|-------|
 | open | `withRocksDBFamilies`, `openEmbeddedStore` | recovers an interrupted journal replay, takes the KVOnly operations, writes the sentinel rollback point of a new store |
-| follow | `processBlock` with `embeddedBackend` | one transaction per block |
-| roll back | `storeRollbackTo` | one transaction; refuses unreadable and missing records |
+| follow | `processBlock` with `embeddedBackend` | one transaction per block; refused when the newest record is not the head's |
+| roll back | `storeRollbackTo` | one transaction; refuses a moved head and unreadable or missing records |
 | read | `storeRead` | one snapshot per transaction |
 | close | leave `withRocksDBFamilies` | the database handle is closed |
 | reopen | `withRocksDBFamilies`, `openEmbeddedStore` | the state and the checkpoint are preserved; the sentinel is not rewritten |
@@ -304,10 +322,15 @@ EmbeddedRollbacks` returns them. The asset root is read from the asset tree
 
 Named limits of this slice, not guarantees:
 
-- **A missing newest record** is not detected. Each record names the one
-  before it, and nothing names the newest: if it is gone, the record below it
-  is taken for the tip, and a rollback leaves the effects of the lost block
-  in place.
+- **Restoration does not check the head.** A block restored into a store that
+  lost its newest record is accepted; the transition to following then
+  discards the whole history, so no rollback can cross the loss.
+- **`embeddedTip` reads the newest record, not the head.** After a lost newest
+  record it reports an earlier point than the state holds; following and
+  rolling back are refused.
+- **Record contents are not authenticated.** The checks follow points and
+  parent hashes: a readable record of the right block with other inverses in
+  it is applied as it is.
 - **An unreadable latest record leaks a native iterator.** Opening a store,
   reading its tip with `embeddedTip` and following a block all read the
   latest rollback record. When it cannot be decoded they fail, and each
