@@ -1,0 +1,1172 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://lambdasistemi.github.io/cardano-utxo-csmt/embedding/">
+      
+      
+        <link rel="prev" href="../asset-index/">
+      
+      
+        <link rel="next" href="../swagger-ui/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.0">
+    
+    
+      
+        <title>Embedding - Cardano UTXO CSMT</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.618322db.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#embedding-the-indexer" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Cardano UTXO CSMT" class="md-header__button md-logo" aria-label="Cardano UTXO CSMT" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Cardano UTXO CSMT
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Embedding
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/lambdasistemi/cardano-utxo-csmt" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Cardano UTXO CSMT" class="md-nav__button md-logo" aria-label="Cardano UTXO CSMT" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Cardano UTXO CSMT
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/lambdasistemi/cardano-utxo-csmt" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../database-schema/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database Schema
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../asset-index/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Asset Index
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-story" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The story
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-pieces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The pieces
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#columns-and-the-transaction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Columns and the transaction
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Columns and the transaction">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#opening-the-database" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Opening the database
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-block-one-transaction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One block, one transaction
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="One block, one transaction">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#restoring-and-following" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restoring and following
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-rollback" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One rollback
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-snapshot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One snapshot
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="One snapshot">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#checking-a-proof" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking a proof
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#without-columns-of-your-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Without columns of your own
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lifecycle
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Lifecycle">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reopening" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reopening
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#root-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Root metadata
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-not-covered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is not covered
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upstream-candidates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upstream candidates
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../swagger-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Swagger UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+                
+
+
+
+  
+
+
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="embedding-the-indexer">Embedding the indexer</h1>
+<p>You run the indexer inside your own process and want one store that holds
+the UTxO set, the address tree and the asset tree <strong>and</strong> columns of your
+own, followed by one chain follower, with every block written in one
+transaction and every rollback undoing all of it. This page is the contract
+of that surface: which modules, which functions, what is atomic, what is
+read from one snapshot, and what is not covered.</p>
+<p>The package <code>examples/embed-smoke</code> is the executable form of this page. It
+lives in this repository, depends only on the public libraries of
+<code>cardano-utxo-csmt</code>, adds one column (transactions by identifier) and runs
+in the hosted CI.</p>
+<h2 id="the-story">The story</h2>
+<p>An indexer embedder keeps something next to the UTxO set: the transactions
+of each block, say. The embedder wants three things.</p>
+<ol>
+<li>One transaction per block. A block that reached the trees but not the
+   embedder's column (or the reverse) must never be visible.</li>
+<li>One rollback. Rolling back to a block restores the embedder's column, the
+   UTxO set, the address root and the asset root to that block together.</li>
+<li>One snapshot. An address query with its inclusion proof, an asset query
+   and a lookup in the embedder's column are answered from the same state,
+   and each answer says which chain point that state is.</li>
+</ol>
+<h2 id="the-pieces">The pieces</h2>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Library</th>
+<th>What it gives you</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Cardano.UTxOCSMT.Application.Database.Embed</code></td>
+<td><code>library</code></td>
+<td>the column type of an embedded store, the backend that writes the trees and your column in one transaction, the store lifecycle, the tip read</td>
+</tr>
+<tr>
+<td><code>Cardano.UTxOCSMT.Application.Database.Embed.Pair</code></td>
+<td><code>library</code></td>
+<td><code>pairInit</code>: run two chain-follower backends over one block stream. Generic; see <a href="#upstream-candidates">Upstream candidates</a></td>
+</tr>
+<tr>
+<td><code>Cardano.UTxOCSMT.Application.Database.Backend</code></td>
+<td><code>library</code></td>
+<td><code>createBackend</code>, the service's own backend, which the embedded one is built from</td>
+</tr>
+<tr>
+<td><code>Cardano.UTxOCSMT.Application.Database.AssetQuery</code></td>
+<td><code>library</code></td>
+<td><code>queryAssetHolders</code>, <code>verifyAssetAnswer</code> (see <a href="../asset-index/">Asset index</a>)</td>
+</tr>
+<tr>
+<td><code>Cardano.UTxOCSMT.Application.Database.Implementation.Transaction</code></td>
+<td><code>library</code></td>
+<td><code>queryByAddress</code>, <code>queryMerkleRoot</code></td>
+</tr>
+<tr>
+<td><code>Cardano.UTxOCSMT.Application.Run.Config</code></td>
+<td><code>application</code></td>
+<td><code>withRocksDBFamilies</code>, and the production values <code>prisms</code>, <code>context</code>, <code>assetTreeOps</code>, <code>slotHash</code></td>
+</tr>
+</tbody>
+</table>
+<p>Your own code needs <code>ChainFollower.Runner</code> from <code>chain-follower</code> to feed
+blocks, and <code>Database.KV.Transaction</code> from <code>rocksdb-kv-transactions</code> for
+<code>mapColumns</code>.</p>
+<h2 id="columns-and-the-transaction">Columns and the transaction</h2>
+<p>An embedded store has four groups of columns, in this order:</p>
+<ol>
+<li>the seven column families of the service (<code>kv</code>, <code>csmt</code>, <code>config</code>,
+   <code>journal</code>, <code>metrics</code>, <code>rollbacks</code>, <code>assets</code>), wrapped as <code>InUtxo</code>;</li>
+<li>your columns, wrapped as <code>InCaller</code>;</li>
+<li>one rollback column, <code>EmbeddedRollbacks</code>, whose record holds the inverses
+   of both;</li>
+<li>one head column, <code>EmbeddedHead</code>, holding the point of the newest record.</li>
+</ol>
+<p>The inverse of one followed block is an <code>EmbeddedInverse</code>: the hash of the
+block's parent (<code>inverseParent</code>), the operations that undo the UTxO set and
+both trees (<code>inverseUtxo</code>) and your inverse (<code>inverseCaller</code>).</p>
+<div class="language-haskell highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kr">data</span><span class="w"> </span><span class="kt">EmbeddedColumns</span><span class="w"> </span><span class="n">ext</span><span class="w"> </span><span class="n">inv</span><span class="w"> </span><span class="n">slot</span><span class="w"> </span><span class="n">hash</span><span class="w"> </span><span class="n">key</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="n">x</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="ow">=</span><span class="w"> </span><span class="kt">InUtxo</span><span class="w">   </span><span class="p">(</span><span class="kt">Columns</span><span class="w"> </span><span class="n">slot</span><span class="w"> </span><span class="n">hash</span><span class="w"> </span><span class="n">key</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="n">x</span><span class="p">)</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="o">|</span><span class="w"> </span><span class="kt">InCaller</span><span class="w"> </span><span class="p">(</span><span class="n">ext</span><span class="w"> </span><span class="n">x</span><span class="p">)</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="o">|</span><span class="w"> </span><span class="kt">EmbeddedRollbacks</span><span class="w">   </span><span class="c1">-- inverses of the trees and of your columns</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="o">|</span><span class="w"> </span><span class="kt">EmbeddedHead</span><span class="w">        </span><span class="c1">-- the point of the newest record</span>
+</span></code></pre></div>
+<p><code>ext</code> is your own column type, with <code>GEq</code> and <code>GCompare</code> instances, exactly
+as for any <code>rocksdb-kv-transactions</code> column type. <code>inv</code> is the type of the
+inverse of one of your blocks. Nothing in your column type or your backend
+knows about the trees: you write a <code>Backend.Init</code> over <code>Transaction m cf ext
+op</code>, and the surface lifts it with <code>mapColumns InCaller</code>.</p>
+<p>The service's own <code>rollbacks</code> column family stays in the layout (it is the
+first group, unchanged) and is not written by an embedded store; its
+records live in the embedded rollback column.</p>
+<h3 id="opening-the-database">Opening the database</h3>
+<p>Column families are paired with columns by position, so the database must be
+opened with the families in column order. <code>embeddedFamilies</code> returns the
+names that follow the service's seven (yours, then <code>embedded-rollbacks</code> and
+<code>embedded-head</code>) and
+<code>withRocksDBFamilies</code> opens the database with them:</p>
+<div class="language-haskell highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nf">withRocksDBFamilies</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="p">(</span><span class="n">embeddedFamilies</span><span class="w"> </span><span class="p">[</span><span class="s">&quot;transactions&quot;</span><span class="p">])</span><span class="w"> </span><span class="o">$</span><span class="w"> </span><span class="nf">\</span><span class="n">db</span><span class="w"> </span><span class="ow">-&gt;</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="n">openEmbeddedStore</span><span class="w"> </span><span class="n">trace</span><span class="w"> </span><span class="n">config</span><span class="w"> </span><span class="n">db</span>
+</span></code></pre></div>
+<h2 id="one-block-one-transaction">One block, one transaction</h2>
+<p><code>embeddedBackend</code> takes the service backend's parts (the KVOnly operations
+that <code>openEmbeddedStore</code> hands you, the asset tree operations, the slot to
+hash function) and your backend, and returns one <code>Backend.Init</code> over
+<code>EmbeddedColumns</code>. Block application is the chain follower's <code>processBlock</code>
+with <code>EmbeddedRollbacks</code> as the rollback column: the Runner runs the backend
+and stores the rollback record in the transaction it was given, so
+everything a block writes commits in one RocksDB write batch.</p>
+<pre class="mermaid"><code>sequenceDiagram
+    participant R as Runner (processBlock)
+    participant B as embeddedBackend
+    participant U as UTxO part (createBackend)
+    participant C as Your backend
+    participant S as Store (one write batch)
+    R-&gt;&gt;B: follow block
+    B-&gt;&gt;U: UTxO operations of the block
+    U-&gt;&gt;S: UTxO column, address tree, asset tree (buffered)
+    B-&gt;&gt;C: your payload of the block
+    C-&gt;&gt;S: your columns (buffered)
+    B--&gt;&gt;R: inverses of both, merkle root
+    R-&gt;&gt;S: rollback record (buffered)
+    B-&gt;&gt;S: head: the block's point (buffered)
+    R-&gt;&gt;S: commit: one batch</code></pre>
+<p>The block you pass is an <code>EmbeddedBlock</code>:</p>
+<ul>
+<li><code>embeddedSlot</code>: the block's point, the same one you give <code>processBlock</code>;</li>
+<li><code>embeddedParent</code>: the hash of the block before it, <strong>as the block's header
+  names it</strong>. Take it from the block, never from the store. For a block with
+  none before it, use the no-hash value of your <code>EmbeddedConfig</code>;</li>
+<li><code>embeddedOperations</code>: the UTxO operations (<code>Insert</code> and <code>Delete</code> of output
+  references);</li>
+<li><code>embeddedPayload</code>: what your backend receives.</li>
+</ul>
+<p>An exception anywhere in the transaction (in the UTxO part, in your backend,
+in the rollback record) leaves the store as it was before the block.</p>
+<p>The UTxO part runs first and yours second; the inverses are undone in the
+opposite order.</p>
+<p>Before a followed block is applied, the store checks that the newest rollback
+record is the one the head names, and refuses the block with <code>HeadMismatch</code>
+when it is not. So a block is never recorded on top of a lost record.
+<code>processBlock</code> gives every block its own transaction; a second block in the
+same transaction is refused the same way.</p>
+<h3 id="restoring-and-following">Restoring and following</h3>
+<p>The Runner starts in restoration, where blocks are written fast with no
+inverses and no rollback support, and switches to following when told the
+tip is within the stability window. The embedded backend pairs both phases:
+<code>toFollowing</code> runs the transition of the UTxO part (the journal replay) and
+then yours. Your backend decides what it writes while restoring.</p>
+<p>Blocks restored before the transition store no inverse and no root
+metadata: their rollback record is a bare checkpoint, and they cannot be
+rolled back. The address tree is not maintained while restoring; it is
+built by the journal replay at the transition, so address roots and address
+proofs exist only from the transition to following on. The boundary is the commit
+of the transition: the Runner runs <code>toFollowing</code>, which replays the journal
+and builds the address tree, before the transaction of the first followed
+block, so if that first block fails the tree that the transition built can
+already be committed and its root and proofs readable, with the previous
+restoration checkpoint as the tip. (The asset tree is
+written during restoration, but a store in restoration has no rollback and
+no root metadata to check it against.)</p>
+<h2 id="one-rollback">One rollback</h2>
+<p><code>storeRollbackTo store following count target</code> is the chain follower's
+<code>rollbackTo EmbeddedRollbacks</code>, run in the writer's transaction and preceded
+by checks of what it will use. It then applies the inverses of your columns
+and of the UTxO part in one transaction, deletes the records after the target
+and moves the head to the target. After it, your column, the UTxO set, the
+address root and the asset root are those of the target block. Use it instead
+of calling the Runner's <code>rollbackTo</code> on an embedded store; the last point
+below says why.</p>
+<p>The checks, all made before anything is undone:</p>
+<ol>
+<li>the newest record is the one the head names;</li>
+<li>from the tip down to the target, each record decodes, and each record next
+   below another is of the block that one names as its parent.</li>
+</ol>
+<p>Postcondition of <code>storeRollbackTo</code>:</p>
+<ul>
+<li><code>RollbackSucceeded n</code>: the state is that of the target block, as in the
+  paragraph above.</li>
+<li><code>RollbackImpossible</code> (the target has no stored record: it is older than
+  the retained window, was restored rather than followed, or its own record
+  is gone while every record after it is in place): the state is unchanged
+  and the caller has to rebuild the store.</li>
+<li>The newest record is not the one the head names: the rollback fails with
+  <code>HeadMismatch</code> and nothing of it is written. This is how a lost newest
+  record shows: the records below it are a consistent chain, so without the
+  head a rollback would keep the effects of the lost block.</li>
+<li>A record is missing between the target and the tip, or a record after the
+  target holds nothing to undo its block with: the rollback fails with
+  <code>MissingRollbackRecord</code> and nothing of it is written. The chain follower's
+  rollback alone walks whatever records are there, so it would undo the
+  blocks on both sides of the gap, report success and leave a state that
+  matches no chain point. The same refusal answers a follower that skipped a
+  block: the next block names a parent that has no record.</li>
+<li>A record that cannot be decoded, between the target and the tip or the
+  target's own: the rollback fails with <code>UnreadableRollbackRecord</code> and
+  nothing of it is written. The column library reports an entry it cannot
+  decode as the end of the column, and the chain follower's rollback stops at
+  the end of the column and reports success, so without a check the
+  rollback would report success with part of the blocks undone. The check of
+  <code>storeRollbackTo</code> reads the raw records before any is read through a
+  cursor, and raises the failure still inside the transaction. It has its
+  own iterator, which is released whatever happens, so refusing a rollback
+  any number of times leaves no native iterator behind. A record before the
+  target is not decoded and cannot fail the rollback.</li>
+<li>The Runner's own <code>rollbackTo</code> makes none of these checks except that it
+  cannot report success through an unreadable record: the codecs of the
+  embedded rollback column never report absence for a present entry, so it
+  fails with the same exception, and leaks one native iterator each time,
+  because it fails while the column library's cursor is running. It also
+  leaves the head where it was, so after it every block and rollback is
+  refused with <code>HeadMismatch</code>.</li>
+</ul>
+<p>A store that refuses with <code>HeadMismatch</code>, <code>MissingRollbackRecord</code> or
+<code>UnreadableRollbackRecord</code> has lost part of its history and has to be rebuilt.</p>
+<p>Stores written by earlier revisions of this surface, before it was released,
+have no head column and do not open: RocksDB refuses them with
+<code>Column family not found: embedded-head</code>. They are not migrated and have to
+be recreated.</p>
+<pre class="mermaid"><code>sequenceDiagram
+    participant R as storeRollbackTo
+    participant S as Store (one write batch)
+    R-&gt;&gt;S: check: the newest record is the head's
+    R-&gt;&gt;S: check: each record decodes and its parent is next below
+    R-&gt;&gt;S: records after the target, newest first
+    loop each rolled back block
+        R-&gt;&gt;S: undo your columns
+        R-&gt;&gt;S: undo UTxO set and both trees
+        R-&gt;&gt;S: delete the record
+    end
+    R-&gt;&gt;S: head: the target (buffered)
+    R-&gt;&gt;S: commit: one batch</code></pre>
+<h2 id="one-snapshot">One snapshot</h2>
+<p><code>storeRead</code> runs a transaction against one RocksDB snapshot taken when it
+starts, never waits for the writer, and discards any write. A block
+committed while the transaction runs is invisible to it. The three reads of
+the story go in one <code>storeRead</code>:</p>
+<div class="language-haskell highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nf">storeRead</span><span class="w"> </span><span class="n">store</span><span class="w"> </span><span class="o">$</span><span class="w"> </span><span class="kr">do</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="n">tip</span><span class="w">     </span><span class="ow">&lt;-</span><span class="w"> </span><span class="n">embeddedTip</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">address</span><span class="w"> </span><span class="ow">&lt;-</span><span class="w"> </span><span class="n">mapColumns</span><span class="w"> </span><span class="kt">InUtxo</span><span class="w"> </span><span class="p">(</span><span class="n">queryByAddress</span><span class="w"> </span><span class="o">...</span><span class="p">)</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="n">asset</span><span class="w">   </span><span class="ow">&lt;-</span><span class="w"> </span><span class="n">mapColumns</span><span class="w"> </span><span class="kt">InUtxo</span><span class="w"> </span><span class="p">(</span><span class="n">queryAssetHolders</span><span class="w"> </span><span class="n">ctx</span><span class="w"> </span><span class="n">tip</span><span class="w"> </span><span class="n">assetId</span><span class="p">)</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="n">mine</span><span class="w">    </span><span class="ow">&lt;-</span><span class="w"> </span><span class="n">mapColumns</span><span class="w"> </span><span class="kt">InCaller</span><span class="w"> </span><span class="p">(</span><span class="n">query</span><span class="w"> </span><span class="kt">MyColumn</span><span class="w"> </span><span class="n">key</span><span class="p">)</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="n">pure</span><span class="w"> </span><span class="p">(</span><span class="n">tip</span><span class="p">,</span><span class="w"> </span><span class="n">address</span><span class="p">,</span><span class="w"> </span><span class="n">asset</span><span class="p">,</span><span class="w"> </span><span class="n">mine</span><span class="p">)</span>
+</span></code></pre></div>
+<p><code>embeddedTip</code> is the point of the last block the snapshot holds. In a new
+store that has not made the transition to following, the address tree has no
+root, so an address query has no proof to check. Roots and proofs exist from
+the commit of the transition's journal replay on, which can be before any
+followed block has committed; see
+<a href="#restoring-and-following">Restoring and following</a>. Pass the tip to
+the asset query: the query copies the point it is given into its answer and
+never checks it (see <a href="../asset-index/">Asset index</a>). Reads through separate
+transactions are <strong>not</strong> one snapshot: the example test keeps a control that
+shows them seeing a block committed in between.</p>
+<h3 id="checking-a-proof">Checking a proof</h3>
+<p>A proof that only verifies against the root says that some leaf is in the
+tree, not that it is the one you asked about. For an address answer check
+three things for each output: the key the proof proves is the address key
+followed by the output reference, the value it proves is the leaf value of
+the output bytes you were given, and the root it computes is the root read
+in the same snapshot. <code>verifyAddressEntry</code> in the example package does this
+and the example test refuses proofs of another address, another output,
+other bytes and another root. Asset answers are checked by
+<code>verifyAssetAnswer</code>, which rebuilds every leaf from the holders.</p>
+<p><code>atStoreTip</code> of the asset query module reads the service's rollback column,
+which an embedded store does not write; use <code>embeddedTip</code>.</p>
+<h2 id="without-columns-of-your-own">Without columns of your own</h2>
+<p>The surface works with no caller columns: use <code>NoColumns</code> as <code>ext</code>, <code>()</code> as
+<code>inv</code>, <code>idleBackend</code> as your backend and <code>embeddedFamilies []</code> for the
+database. The follower then keeps the address tree and the asset tree, with
+the same one-transaction blocks, rollbacks and snapshot reads. The example
+package builds both stores (<code>Embed.Smoke</code> and <code>Embed.Smoke.Plain</code>).</p>
+<h2 id="lifecycle">Lifecycle</h2>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Function</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>open</td>
+<td><code>withRocksDBFamilies</code>, <code>openEmbeddedStore</code></td>
+<td>recovers an interrupted journal replay, takes the KVOnly operations, writes the sentinel rollback point of a new store</td>
+</tr>
+<tr>
+<td>follow</td>
+<td><code>processBlock</code> with <code>embeddedBackend</code></td>
+<td>one transaction per block; refused when the newest record is not the head's</td>
+</tr>
+<tr>
+<td>roll back</td>
+<td><code>storeRollbackTo</code></td>
+<td>one transaction; refuses a moved head and unreadable or missing records</td>
+</tr>
+<tr>
+<td>read</td>
+<td><code>storeRead</code></td>
+<td>one snapshot per transaction</td>
+</tr>
+<tr>
+<td>close</td>
+<td>leave <code>withRocksDBFamilies</code></td>
+<td>the database handle is closed</td>
+</tr>
+<tr>
+<td>reopen</td>
+<td><code>withRocksDBFamilies</code>, <code>openEmbeddedStore</code></td>
+<td>the state and the checkpoint are preserved; the sentinel is not rewritten</td>
+</tr>
+</tbody>
+</table>
+<p><code>openEmbeddedStore</code> reports <code>EmbedEvent</code> values (recovery started and done,
+journal replay chunks) to the tracer you give it.</p>
+<h3 id="reopening">Reopening</h3>
+<p>A reopened store holds the state and the checkpoint it was closed with. The
+embedder restarts its own follower from the stored tip (<code>embeddedTip</code>) as the
+intersection with the chain, and must not apply again the last block that
+is already committed: that block is in the store, in every column. If the node no longer accepts the stored tip as an intersection (the
+chain forked while the embedder was offline), the embedder has to handle
+that: the store does not, and a rollback to a point the store never followed
+returns <code>RollbackImpossible</code>.</p>
+<h3 id="root-metadata">Root metadata</h3>
+<p>The rollback record of each followed block carries the block hash and the
+address root after the block, as in the service; restored blocks carry
+none. <code>Store.queryHistory
+EmbeddedRollbacks</code> returns them. The asset root is read from the asset tree
+(<code>assetRootHash</code>) in the snapshot you query.</p>
+<h2 id="what-is-not-covered">What is not covered</h2>
+<p>Named limits of this slice, not guarantees:</p>
+<ul>
+<li><strong>Restoration does not check the head.</strong> A block restored into a store that
+  lost its newest record is accepted; the transition to following then
+  discards the whole history, so no rollback can cross the loss.</li>
+<li><strong><code>embeddedTip</code> reads the newest record, not the head.</strong> After a lost newest
+  record it reports an earlier point than the state holds; following and
+  rolling back are refused.</li>
+<li><strong>Record contents are not authenticated.</strong> The checks follow points and
+  parent hashes: a readable record of the right block with other inverses in
+  it is applied as it is.</li>
+<li>
+<p><strong>An unreadable latest record leaks a native iterator.</strong> Opening a store,
+  reading its tip with <code>embeddedTip</code> and following a block all read the
+  latest rollback record. When it cannot be decoded they fail, and each
+  attempt leaves one RocksDB iterator and its read options unreleased:
+  <a href="https://github.com/lambdasistemi/cardano-utxo-csmt/issues/269">issue #269</a>.</p>
+</li>
+<li>
+<p><strong>Crash recovery of an embedded store</strong> is not exercised beyond a fresh
+  open and a reopen of a cleanly closed store. The recovery of an interrupted
+  journal replay is wired through the same code as the service's, but no test
+  interrupts one on an embedded store.</p>
+</li>
+<li><strong>Families opened by hand</strong> in another order than <code>embeddedFamilies</code> are
+  not detected. The column families are paired with columns by position; an
+  embedder who opens the database without <code>withRocksDBFamilies</code> and orders the
+  families differently gets columns that read each other's bytes.</li>
+<li><code>mapColumns</code> supports transactions built from the standard combinators and
+  <code>liftIO</code>; a backend that lifts other effects of the transaction monad
+  cannot be embedded.</li>
+<li>Block decoders, HTTP endpoints and a second follower are not part of the
+  surface.</li>
+</ul>
+<h2 id="upstream-candidates">Upstream candidates</h2>
+<p><code>Embed.Pair</code> mentions no UTxO, tree or Cardano type: it pairs two
+<code>Backend.Init</code> values over a shared transaction monad. It belongs next to
+<code>liftInit</code> in <code>chain-follower</code>, and stays here until it is promoted. The
+column embedding (<code>InUtxo</code>/<code>InCaller</code> with a composed rollback column) is
+the same pattern that <code>cardano-mpfs-offchain</code> writes by hand and could become
+a generic helper in <code>rocksdb-kv-transactions</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.indexes", "toc.integrate", "content.code.copy", "navigation.path"], "search": "../assets/javascripts/workers/search.7a47a382.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.e71a0d61.min.js"></script>
+      
+    
+  </body>
+</html>
