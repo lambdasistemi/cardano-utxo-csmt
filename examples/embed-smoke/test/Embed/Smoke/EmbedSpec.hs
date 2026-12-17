@@ -20,8 +20,10 @@ import Cardano.UTxOCSMT.Application.Database.Embed
     ( EmbeddedBlock (..)
     , EmbeddedColumns (..)
     , EmbeddedStore (..)
+    , MissingRollbackRecord (..)
     , UnreadableRollbackRecord (..)
     , embeddedBackend
+    , embeddedRollbackPrism
     , embeddedTip
     )
 import Cardano.UTxOCSMT.Application.Database.Implementation.Armageddon
@@ -35,7 +37,8 @@ import Cardano.UTxOCSMT.Application.Database.Implementation.Columns
     , Prisms (..)
     )
 import Cardano.UTxOCSMT.Application.Database.Implementation.RollbackPoint
-    ( withSentinelPrism
+    ( RollbackPoint (..)
+    , withSentinelPrism
     )
 import Cardano.UTxOCSMT.Application.Database.Implementation.Transaction
     ( CSMTContext (..)
@@ -66,7 +69,7 @@ import ChainFollower.Runner
     , processBlock
     , rollbackTo
     )
-import Control.Exception (Exception, SomeException, throwIO, try)
+import Control.Exception (Exception, throwIO, try)
 import Control.Lens (review)
 import Control.Monad (replicateM_, when)
 import Control.Monad.IO.Class (MonadIO, liftIO)
@@ -112,7 +115,10 @@ import Embed.Smoke.Plain
     , plainBackend
     , withPlainStore
     )
-import Embed.Smoke.Transactions (transactionsBackend)
+import Embed.Smoke.Transactions
+    ( transactionInversePrism
+    , transactionsBackend
+    )
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
     ( Spec
@@ -522,13 +528,47 @@ spec = do
                     phase <- freshSmoke store >>= followSmoke store chain
                     before <- observeSmokeState store
                     removeRecord db 4
-                    result <- try @SomeException (rollBackSmoke store 3 phase)
+                    result <- try (rollBackSmoke store 3 phase)
                     -- undoing blocks 6 and 5 and stopping would leave a state
                     -- that matches no chain point
-                    either
-                        (const (pure ()))
-                        (\r -> fail ("reported " <> show (fst r)))
-                        result
+                    case result of
+                        Left MissingRollbackRecord -> pure ()
+                        Right (r, _) -> fail ("reported " <> show r)
+                    observeSmokeState store >>= (`shouldBe` before)
+
+        it "answers that a target older than every record cannot be reached"
+            $ withSystemTempDirectory "embed-smoke"
+            $ \dir ->
+                smokeAfter dir 6 $ \store phase -> do
+                    before <- observeSmokeState store
+                    -- block 2 was restored: no record holds it, and the
+                    -- oldest record names one that the transition removed
+                    (result, _) <- rollBackSmoke store 2 phase
+                    result `shouldBe` RollbackImpossible
+                    observeSmokeState store >>= (`shouldBe` before)
+
+        it "answers that a target whose record is missing cannot be reached"
+            $ withSystemTempDirectory "embed-smoke"
+            $ \dir ->
+                withSmokeDatabase dir $ \db store -> do
+                    phase <- freshSmoke store >>= followSmoke store chain
+                    before <- observeSmokeState store
+                    removeRecord db 4
+                    (result, _) <- rollBackSmoke store 4 phase
+                    result `shouldBe` RollbackImpossible
+                    observeSmokeState store >>= (`shouldBe` before)
+
+        it "refuses to roll back over a record with nothing to undo its block"
+            $ withSystemTempDirectory "embed-smoke"
+            $ \dir ->
+                withSmokeDatabase dir $ \db store -> do
+                    phase <- freshSmoke store >>= followSmoke store chain
+                    before <- observeSmokeState store
+                    emptyRecord db 4
+                    result <- try (rollBackSmoke store 3 phase)
+                    case result of
+                        Left MissingRollbackRecord -> pure ()
+                        Right (r, _) -> fail ("reported " <> show r)
                     observeSmokeState store >>= (`shouldBe` before)
 
         it "rolls back when only a record before the target is unreadable"
@@ -690,3 +730,22 @@ removeRecord db n =
         db
         (last (columnFamilies db))
         (review (withSentinelPrism (slotP prisms)) (Value (point n)))
+
+{- | Replace the stored rollback record of block @n@ with a readable record
+that holds no inverse.
+-}
+emptyRecord :: DB -> Int -> IO ()
+emptyRecord db n =
+    putCF
+        db
+        (last (columnFamilies db))
+        (review (withSentinelPrism (slotP prisms)) (Value (point n)))
+        (review recordPrism (RollbackPoint [] Nothing))
+  where
+    recordPrism =
+        embeddedRollbackPrism
+            (slotP prisms)
+            (hashP prisms)
+            (keyP prisms)
+            (valueP prisms)
+            transactionInversePrism

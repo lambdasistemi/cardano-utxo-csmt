@@ -152,6 +152,7 @@ type SmokePhase =
         BatchOp
         SmokeBlock
         ( EmbeddedInverse
+            Point
             LazyByteString
             LazyByteString
             TransactionInverse
@@ -223,6 +224,7 @@ smokeBackend
         SmokeTransaction
         SmokeBlock
         ( EmbeddedInverse
+            Point
             LazyByteString
             LazyByteString
             TransactionInverse

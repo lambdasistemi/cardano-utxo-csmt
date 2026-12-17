@@ -14,6 +14,9 @@ module Cardano.UTxOCSMT.Application.Database.Implementation.RollbackPoint
       -- * Metadata alias
     , Meta
 
+      -- * Inverse of an embedded block
+    , EmbeddedInverse (..)
+
       -- * KV alias
     , RollbackPointKV
 
@@ -61,6 +64,18 @@ First component is the block hash (always present),
 second is the optional merkle root.
 -}
 type Meta hash = (hash, Maybe hash)
+
+{- | What an embedded store keeps to undo one block: the point of the
+record stored before the block's own, the operations that undo the UTxO
+set and both trees, and the inverse of the caller's columns. The point
+chains the records, so that a rollback can tell that one is missing.
+-}
+data EmbeddedInverse slot key value inv = EmbeddedInverse
+    { inversePrevious :: WithSentinel slot
+    , inverseUtxo :: [Operation key value]
+    , inverseCaller :: inv
+    }
+    deriving stock (Eq, Show)
 
 {- | Pattern synonym mapping the generic 'RollbackPoint'
 to downstream field names.
@@ -373,29 +388,36 @@ pattern UTxOListRP h ops mr <-
                 }
 
 {- | Prism for the rollback record of an embedded block: the metadata,
-then for each inverse the UTxO operations and the inverse of the caller.
+then for each inverse the point of the record before, the UTxO operations
+and the inverse of the caller.
 
 A record either decodes to all of its parts or is rejected: the decoder
 refuses truncated bytes, trailing bytes and any bytes that are not the
 encoding it would itself produce, so no part can be dropped silently.
 -}
 embeddedRollbackPrism
-    :: forall hash key value inv
-     . Prism' ByteString hash
+    :: forall slot hash key value inv
+     . Prism' ByteString slot
+    -> Prism' ByteString hash
     -> Prism' ByteString key
     -> Prism' ByteString value
     -> Prism' ByteString inv
     -> Prism'
         ByteString
         ( RP.RollbackPoint
-            ([Operation key value], inv)
+            (EmbeddedInverse slot key value inv)
             (Meta hash)
         )
-embeddedRollbackPrism hashPrism keyPrism valuePrism invPrism =
+embeddedRollbackPrism slotPrism hashPrism keyPrism valuePrism invPrism =
     prism' encode decodeCanonical
   where
+    previousPrism :: Prism' ByteString (WithSentinel slot)
+    previousPrism = withSentinelPrism slotPrism
+
     encode
-        :: RP.RollbackPoint ([Operation key value], inv) (Meta hash)
+        :: RP.RollbackPoint
+            (EmbeddedInverse slot key value inv)
+            (Meta hash)
         -> ByteString
     encode RP.RollbackPoint{rpInverses, rpMeta} =
         encodeCBOR
@@ -416,9 +438,11 @@ embeddedRollbackPrism hashPrism keyPrism valuePrism invPrism =
                 )
                 mr
 
-    encodeEntry :: ([Operation key value], inv) -> CBOR.Encoding
-    encodeEntry (ops, c) =
-        CBOR.encodeListLen 2
+    encodeEntry
+        :: EmbeddedInverse slot key value inv -> CBOR.Encoding
+    encodeEntry (EmbeddedInverse previous ops c) =
+        CBOR.encodeListLen 3
+            <> encodeReview previousPrism previous
             <> CBOR.encodeListLen (fromIntegral $ length ops)
             <> foldMap (encodeOperation keyPrism valuePrism) ops
             <> encodeReview invPrism c
@@ -427,7 +451,7 @@ embeddedRollbackPrism hashPrism keyPrism valuePrism invPrism =
         :: ByteString
         -> Maybe
             ( RP.RollbackPoint
-                ([Operation key value], inv)
+                (EmbeddedInverse slot key value inv)
                 (Meta hash)
             )
     decodeCanonical bytes = do
@@ -439,7 +463,7 @@ embeddedRollbackPrism hashPrism keyPrism valuePrism invPrism =
         :: CBOR.Decoder
             s
             ( RP.RollbackPoint
-                ([Operation key value], inv)
+                (EmbeddedInverse slot key value inv)
                 (Meta hash)
             )
     decode = do
@@ -464,13 +488,14 @@ embeddedRollbackPrism hashPrism keyPrism valuePrism invPrism =
                 pure $ Just (h, mr)
             _ -> fail "embeddedRollbackPrism: metadata"
 
-    decodeEntry :: CBOR.Decoder s ([Operation key value], inv)
+    decodeEntry
+        :: CBOR.Decoder s (EmbeddedInverse slot key value inv)
     decodeEntry = do
-        CBOR.decodeListLenOf 2
+        CBOR.decodeListLenOf 3
+        previous <- decodePreview previousPrism
         count <- CBOR.decodeListLen
         ops <- replicateM count (decodeOperation keyPrism valuePrism)
-        c <- decodePreview invPrism
-        pure (ops, c)
+        EmbeddedInverse previous ops <$> decodePreview invPrism
 
 -- | Encode one operation: a tag, the key, and the value of an insert.
 encodeOperation

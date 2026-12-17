@@ -8,7 +8,8 @@ module Cardano.UTxOCSMT.Application.Database.Embed.EmbedSpec
 where
 
 import Cardano.UTxOCSMT.Application.Database.Embed
-    ( embeddedFamilies
+    ( EmbeddedInverse (..)
+    , embeddedFamilies
     , embeddedRollbackPrism
     )
 import Cardano.UTxOCSMT.Application.Database.Implementation.RollbackPoint
@@ -16,6 +17,7 @@ import Cardano.UTxOCSMT.Application.Database.Implementation.RollbackPoint
     )
 import Cardano.UTxOCSMT.Application.Database.Interface
     ( Operation (..)
+    , WithSentinel (..)
     )
 import Control.Lens (Prism', preview, prism', review)
 import Data.ByteString (ByteString)
@@ -39,24 +41,17 @@ bytes = prism' id Just
 callerInverse :: Prism' ByteString [Int]
 callerInverse = prism' (BS8.pack . show) (readMaybe . BS8.unpack)
 
-recordPrism
-    :: Prism'
-        ByteString
-        ( RollbackPoint
-            ([Operation ByteString ByteString], [Int])
-            (ByteString, Maybe ByteString)
-        )
-recordPrism = embeddedRollbackPrism bytes bytes bytes callerInverse
+type Inverse =
+    EmbeddedInverse ByteString ByteString ByteString [Int]
 
-roundTrip
-    :: RollbackPoint
-        ([Operation ByteString ByteString], [Int])
-        (ByteString, Maybe ByteString)
-    -> Maybe
-        ( RollbackPoint
-            ([Operation ByteString ByteString], [Int])
-            (ByteString, Maybe ByteString)
-        )
+type Record =
+    RollbackPoint Inverse (ByteString, Maybe ByteString)
+
+recordPrism :: Prism' ByteString Record
+recordPrism =
+    embeddedRollbackPrism bytes bytes bytes bytes callerInverse
+
+roundTrip :: Record -> Maybe Record
 roundTrip = preview recordPrism . review recordPrism
 
 spec :: Spec
@@ -74,14 +69,13 @@ spec = do
             let point =
                     RollbackPoint
                         { rpInverses =
-                            [
-                                (
-                                    [ Insert "a" "1"
-                                    , Delete "b"
-                                    , Insert "c" "3"
-                                    ]
-                                , [7, 8, 9]
-                                )
+                            [ EmbeddedInverse
+                                (Value "previous")
+                                [ Insert "a" "1"
+                                , Delete "b"
+                                , Insert "c" "3"
+                                ]
+                                [7, 8, 9]
                             ]
                         , rpMeta = Just ("hash", Just "root")
                         }
@@ -89,7 +83,7 @@ spec = do
         it "round-trips an empty block" $ do
             let point =
                     RollbackPoint
-                        { rpInverses = [([], [])]
+                        { rpInverses = [EmbeddedInverse Sentinel [] []]
                         , rpMeta = Just ("hash", Just "root")
                         }
             roundTrip point `shouldBe` Just point
@@ -103,11 +97,6 @@ spec = do
             $ embeddedFamilies []
             `shouldBe` ["embedded-rollbacks"]
 
-type Record =
-    RollbackPoint
-        ([Operation ByteString ByteString], [Int])
-        (ByteString, Maybe ByteString)
-
 genBytes :: Gen ByteString
 genBytes = BS.pack <$> (choose (0, 3) >>= flip vectorOf (choose (0, 255)))
 
@@ -116,16 +105,18 @@ genOperation =
     oneof [Insert <$> genBytes <*> genBytes, Delete <$> genBytes]
 
 {- | Records with every combination of part counts: none to three
-inverses, each with none to three operations and a caller inverse of
-none to three elements, with and without metadata.
+inverses, each naming the sentinel or a point before it, with none to
+three operations and a caller inverse of none to three elements, with and
+without metadata.
 -}
 genRecord :: Gen Record
 genRecord = do
     count <- choose (0, 3)
     inverses <-
         vectorOf count
-            $ (,)
-                <$> (choose (0, 3) >>= flip vectorOf genOperation)
+            $ EmbeddedInverse
+                <$> oneof [pure Sentinel, Value <$> genBytes]
+                <*> (choose (0, 3) >>= flip vectorOf genOperation)
                 <*> (choose (0, 3) >>= flip vectorOf (choose (0, 9)))
     meta <-
         oneof
@@ -190,7 +181,12 @@ completenessSpec =
                 -- one inverse with an operation; its entry count cut to zero
                 let record =
                         RollbackPoint
-                            { rpInverses = [([Insert "k" "v"], [1])]
+                            { rpInverses =
+                                [ EmbeddedInverse
+                                    Sentinel
+                                    [Insert "k" "v"]
+                                    [1]
+                                ]
                             , rpMeta = Just ("h", Nothing)
                             }
                     encoded = review recordPrism record
