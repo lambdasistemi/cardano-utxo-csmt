@@ -141,7 +141,12 @@ type SmokeTransaction =
 
 -- | One block: UTxO operations and transactions.
 type SmokeBlock =
-    EmbeddedBlock Point LazyByteString LazyByteString TransactionBlock
+    EmbeddedBlock
+        Point
+        Hash
+        LazyByteString
+        LazyByteString
+        TransactionBlock
 
 -- | The state of the follower between blocks.
 type SmokePhase =
@@ -152,7 +157,7 @@ type SmokePhase =
         BatchOp
         SmokeBlock
         ( EmbeddedInverse
-            Point
+            Hash
             LazyByteString
             LazyByteString
             TransactionInverse
@@ -224,7 +229,7 @@ smokeBackend
         SmokeTransaction
         SmokeBlock
         ( EmbeddedInverse
-            Point
+            Hash
             LazyByteString
             LazyByteString
             TransactionInverse

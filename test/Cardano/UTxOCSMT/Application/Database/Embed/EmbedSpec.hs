@@ -17,7 +17,6 @@ import Cardano.UTxOCSMT.Application.Database.Implementation.RollbackPoint
     )
 import Cardano.UTxOCSMT.Application.Database.Interface
     ( Operation (..)
-    , WithSentinel (..)
     )
 import Control.Lens (Prism', preview, prism', review)
 import Data.ByteString (ByteString)
@@ -48,8 +47,7 @@ type Record =
     RollbackPoint Inverse (ByteString, Maybe ByteString)
 
 recordPrism :: Prism' ByteString Record
-recordPrism =
-    embeddedRollbackPrism bytes bytes bytes bytes callerInverse
+recordPrism = embeddedRollbackPrism bytes bytes bytes callerInverse
 
 roundTrip :: Record -> Maybe Record
 roundTrip = preview recordPrism . review recordPrism
@@ -70,7 +68,7 @@ spec = do
                     RollbackPoint
                         { rpInverses =
                             [ EmbeddedInverse
-                                (Value "previous")
+                                "parent"
                                 [ Insert "a" "1"
                                 , Delete "b"
                                 , Insert "c" "3"
@@ -83,7 +81,7 @@ spec = do
         it "round-trips an empty block" $ do
             let point =
                     RollbackPoint
-                        { rpInverses = [EmbeddedInverse Sentinel [] []]
+                        { rpInverses = [EmbeddedInverse "" [] []]
                         , rpMeta = Just ("hash", Just "root")
                         }
             roundTrip point `shouldBe` Just point
@@ -92,10 +90,14 @@ spec = do
             `shouldBe` Nothing
         it "names the caller's families, then the rollbacks"
             $ embeddedFamilies ["transactions", "bands"]
-            `shouldBe` ["transactions", "bands", "embedded-rollbacks"]
+            `shouldBe` [ "transactions"
+                       , "bands"
+                       , "embedded-rollbacks"
+                       , "embedded-head"
+                       ]
         it "names only the rollbacks for a store without caller columns"
             $ embeddedFamilies []
-            `shouldBe` ["embedded-rollbacks"]
+            `shouldBe` ["embedded-rollbacks", "embedded-head"]
 
 genBytes :: Gen ByteString
 genBytes = BS.pack <$> (choose (0, 3) >>= flip vectorOf (choose (0, 255)))
@@ -105,7 +107,7 @@ genOperation =
     oneof [Insert <$> genBytes <*> genBytes, Delete <$> genBytes]
 
 {- | Records with every combination of part counts: none to three
-inverses, each naming the sentinel or a point before it, with none to
+inverses, each naming a parent, with none to
 three operations and a caller inverse of none to three elements, with and
 without metadata.
 -}
@@ -115,7 +117,7 @@ genRecord = do
     inverses <-
         vectorOf count
             $ EmbeddedInverse
-                <$> oneof [pure Sentinel, Value <$> genBytes]
+                <$> genBytes
                 <*> (choose (0, 3) >>= flip vectorOf genOperation)
                 <*> (choose (0, 3) >>= flip vectorOf (choose (0, 9)))
     meta <-
@@ -183,7 +185,7 @@ completenessSpec =
                         RollbackPoint
                             { rpInverses =
                                 [ EmbeddedInverse
-                                    Sentinel
+                                    "p"
                                     [Insert "k" "v"]
                                     [1]
                                 ]

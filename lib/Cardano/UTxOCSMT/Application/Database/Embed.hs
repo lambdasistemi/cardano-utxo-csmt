@@ -8,7 +8,8 @@ A follower with the address tree and the asset tree, usable on its own
 (no caller columns: see 'NoColumns' and 'idleBackend') or with columns
 of the caller layered on top. Everything a block writes, the caller's
 columns included, commits in one transaction, and the rollback record of
-the block holds the inverses of all of them.
+the block holds the inverses of all of them. A head point, in a column of
+its own, names the newest record the store wrote.
 -}
 module Cardano.UTxOCSMT.Application.Database.Embed
     ( -- * Columns
@@ -20,6 +21,7 @@ module Cardano.UTxOCSMT.Application.Database.Embed
     , embeddedFamilies
     , UnreadableRollbackRecord (..)
     , MissingRollbackRecord (..)
+    , HeadMismatch (..)
 
       -- * Blocks and backend
     , EmbeddedBlock (..)
@@ -115,6 +117,7 @@ import Database.KV.Transaction
     , GCompare (..)
     , GEq (..)
     , GOrdering (..)
+    , KV
     , Transaction
     , fromList
     , mapColumns
@@ -125,7 +128,8 @@ import MTS.Interface qualified as MTS (Mode (..))
 import Ouroboros.Consensus.Cardano.CanHardFork ()
 
 {- | The columns of an embedded store: the service columns, the caller's
-columns and the rollback column that holds the inverses of both.
+columns, the rollback column that holds the inverses of both and the head
+column that names its newest record.
 -}
 data EmbeddedColumns ext inv slot hash key value x where
     InUtxo
@@ -144,9 +148,18 @@ data EmbeddedColumns ext inv slot hash key value x where
             value
             ( RollbackKV
                 (WithSentinel slot)
-                (EmbeddedInverse slot key value inv)
+                (EmbeddedInverse hash key value inv)
                 (Meta hash)
             )
+    EmbeddedHead
+        :: EmbeddedColumns
+            ext
+            inv
+            slot
+            hash
+            key
+            value
+            (KV () (WithSentinel slot))
 
 instance
     (GEq ext)
@@ -155,6 +168,7 @@ instance
     geq (InUtxo a) (InUtxo b) = geq a b
     geq (InCaller a) (InCaller b) = geq a b
     geq EmbeddedRollbacks EmbeddedRollbacks = Just Refl
+    geq EmbeddedHead EmbeddedHead = Just Refl
     geq _ _ = Nothing
 
 instance
@@ -168,6 +182,9 @@ instance
     gcompare (InCaller _) _ = GLT
     gcompare _ (InCaller _) = GGT
     gcompare EmbeddedRollbacks EmbeddedRollbacks = GEQ
+    gcompare EmbeddedRollbacks EmbeddedHead = GLT
+    gcompare EmbeddedHead EmbeddedRollbacks = GGT
+    gcompare EmbeddedHead EmbeddedHead = GEQ
 
 -- | The caller columns of a store that has none.
 data NoColumns x
@@ -198,17 +215,27 @@ embeddedCodecs prisms'@Prisms{slotP, hashP, keyP, valueP} invP callerCodecs =
                         , valueCodec =
                             loud "record"
                                 $ embeddedRollbackPrism
-                                    slotP
                                     hashP
                                     keyP
                                     valueP
                                     invP
+                        }
+               , EmbeddedHead
+                    :=> Codecs
+                        { keyCodec = headKey
+                        , valueCodec =
+                            loud "head" (withSentinelPrism slotP)
                         }
                ]
         )
   where
     utxoEntry (k :=> c) = InUtxo k :=> c
     callerEntry (k :=> c) = InCaller k :=> c
+    headKey :: Prism' ByteString ()
+    headKey =
+        prism'
+            (const "head")
+            (\bytes -> if bytes == "head" then Just () else Nothing)
 
 {- | A key or a record of the embedded rollback column that is present and
 cannot be decoded.
@@ -227,15 +254,14 @@ newtype UnreadableRollbackRecord
 
 instance Exception UnreadableRollbackRecord where
     displayException (UnreadableRollbackRecord what) =
-        "the embedded rollback column holds a "
+        "the embedded rollback history holds a "
             <> what
             <> " that cannot be decoded"
 
 {- | A record that a rollback to a stored target needs is not there: each
-record names the one before it, and the record so named, between the
-target and the tip, is absent. Raised too for a record after the target
-that holds nothing to undo its block with. Nothing of the rollback is
-written.
+record names its block's parent, and the next record down is not that
+block's. Raised too for a record after the target that holds nothing to
+undo its block with. Nothing of the rollback is written.
 -}
 data MissingRollbackRecord = MissingRollbackRecord
     deriving stock (Eq, Show)
@@ -244,6 +270,19 @@ instance Exception MissingRollbackRecord where
     displayException MissingRollbackRecord =
         "the embedded rollback column lacks a record needed to undo a \
         \block after the target"
+
+{- | The newest rollback record is not the one the head names: the record
+of the last followed or restored block is gone, or records were removed
+by something else than this store's rollback. Raised by following a block
+and by 'storeRollbackTo'; nothing is written.
+-}
+data HeadMismatch = HeadMismatch
+    deriving stock (Eq, Show)
+
+instance Exception HeadMismatch where
+    displayException HeadMismatch =
+        "the newest embedded rollback record is not the one the store \
+        \wrote last"
 
 -- | A codec that raises 'UnreadableRollbackRecord' instead of failing.
 loud :: String -> Prism' ByteString a -> Prism' ByteString a
@@ -256,14 +295,21 @@ loud what codec =
         )
 
 {- | Names of the column families that follow the service's, in order:
-the caller's, then the embedded rollbacks.
+the caller's, then the embedded rollbacks and their head.
 -}
 embeddedFamilies :: [String] -> [String]
-embeddedFamilies callerFamilies = callerFamilies <> ["embedded-rollbacks"]
+embeddedFamilies callerFamilies =
+    callerFamilies <> ["embedded-rollbacks", "embedded-head"]
 
--- | One block: what the UTxO part and what the caller's part receive.
-data EmbeddedBlock slot key value block = EmbeddedBlock
+{- | One block: where it sits in the chain and what the UTxO part and the
+caller's part receive. 'embeddedSlot' is the point the block is processed
+at, the one given to the Runner too. 'embeddedParent' is the hash of the
+block before it as the block's header names it; for a block with no block
+before it, the store's no-hash value.
+-}
+data EmbeddedBlock slot hash key value block = EmbeddedBlock
     { embeddedSlot :: slot
+    , embeddedParent :: hash
     , embeddedOperations :: [Operation key value]
     , embeddedPayload :: block
     }
@@ -277,6 +323,7 @@ embeddedBackend
        , MonadFail m
        , MonadIO m
        , GCompare ext
+       , Eq slot
        )
     => Tracer IO BackendEvent
     -> Tracer IO (MutationEvent slot key value)
@@ -305,11 +352,11 @@ embeddedBackend
             (EmbeddedColumns ext inv slot hash key value)
             op
         )
-        (EmbeddedBlock slot key value block)
-        (EmbeddedInverse slot key value inv)
+        (EmbeddedBlock slot hash key value block)
+        (EmbeddedInverse hash key value inv)
         (Meta hash)
 embeddedBackend backendTracer mutationTracer ops assetOps slotHash caller =
-    namingPrevious (Store.queryTip EmbeddedRollbacks)
+    keepingHead
         $ pairInit
             ( \EmbeddedBlock{embeddedSlot, embeddedOperations} ->
                 (embeddedSlot, embeddedOperations)
@@ -325,32 +372,59 @@ embeddedBackend backendTracer mutationTracer ops assetOps slotHash caller =
             )
             (liftInit (mapColumns InCaller) caller)
 
-{- | Name in the inverse of each followed block the record stored before
-it. The tip is read before the block writes anything, through a cursor,
-which sees what was committed when the transaction began: the record of
-the block before, also in a reopened store. This holds for one block per
-transaction, which is what the chain follower's @processBlock@ does.
+{- | Move the head with every block, name each followed block's parent in
+its inverse, and follow only while the newest record is the one the head
+names. The newest record is read through a cursor, which sees what was
+committed when the transaction began, the head through the transaction:
+a second block in one transaction is refused too.
 -}
-namingPrevious
-    :: (Monad m, Monad t)
-    => t (Maybe (WithSentinel slot))
-    -> Init m t block ([Operation key value], inv) meta
-    -> Init m t block (EmbeddedInverse slot key value inv) meta
-namingPrevious readTip inner =
+keepingHead
+    :: (MonadFail m, MonadIO m, GCompare ext, Eq slot)
+    => Init
+        m
+        ( Transaction
+            m
+            cf
+            (EmbeddedColumns ext inv slot hash key value)
+            op
+        )
+        (EmbeddedBlock slot hash key value block)
+        ([Operation key value], inv)
+        (Meta hash)
+    -> Init
+        m
+        ( Transaction
+            m
+            cf
+            (EmbeddedColumns ext inv slot hash key value)
+            op
+        )
+        (EmbeddedBlock slot hash key value block)
+        (EmbeddedInverse hash key value inv)
+        (Meta hash)
+keepingHead inner =
     Init{start = restoringOf <$> start inner}
   where
     restoringOf Restoring{restore, toFollowing} =
         Restoring
-            { restore = fmap restoringOf . restore
+            { restore = \block -> do
+                next <- restore block
+                L.insert EmbeddedHead () (Value (embeddedSlot block))
+                pure (restoringOf next)
             , toFollowing = followingOf <$> toFollowing
             }
     followingOf Following{follow, toRestoring, applyInverse} =
         Following
             { follow = \block -> do
-                previous <- fromMaybe Sentinel <$> readTip
+                newest <- Store.queryTip EmbeddedRollbacks
+                named <- L.query EmbeddedHead ()
+                when (newest /= named)
+                    $ liftIO
+                    $ throwIO HeadMismatch
                 ((utxo, mine), meta, next) <- follow block
+                L.insert EmbeddedHead () (Value (embeddedSlot block))
                 pure
-                    ( EmbeddedInverse previous utxo mine
+                    ( EmbeddedInverse (embeddedParent block) utxo mine
                     , meta
                     , followingOf next
                     )
@@ -420,18 +494,21 @@ data EmbeddedStore ext inv slot hash key value = EmbeddedStore
             IO
             (EmbeddedTransaction ext inv slot hash key value)
             block
-            (EmbeddedInverse slot key value inv)
+            (EmbeddedInverse hash key value inv)
             (Meta hash)
         -> Int
         -> WithSentinel slot
         -> IO (Store.RollbackResult, Int)
     {- ^ The chain follower's rollback, in the writer's transaction, after
-    checking the records it will read, from the tip down to the target:
-    each can be decoded and each names the one below it. Raises
+    checking that the newest record is the one the head names and that the
+    records it will read, from the tip down to the target, can be decoded
+    and each names its parent's. Raises 'HeadMismatch',
     'UnreadableRollbackRecord' or 'MissingRollbackRecord' before anything
     is read through a cursor, so the failure writes nothing and leaves no
-    iterator behind. Use it instead of 'ChainFollower.Runner.rollbackTo'
-    on an embedded store.
+    iterator behind. A rollback that succeeds moves the head to the
+    target. Use it instead of 'ChainFollower.Runner.rollbackTo' on an
+    embedded store: that one does not move the head, so following is
+    refused after it.
     -}
     , storeKVOnlyOps
         :: Ops
@@ -480,7 +557,7 @@ embeddedDatabase
 KVOnly operations and write the sentinel rollback point of a new store.
 -}
 openEmbeddedStore
-    :: (GCompare ext, Ord key, Monoid key, Ord slot)
+    :: (GCompare ext, Ord key, Monoid key, Ord slot, Eq hash)
     => Tracer IO EmbedEvent
     -> EmbeddedConfig ext inv slot hash key value
     -> DB
@@ -490,7 +567,7 @@ openEmbeddedStore trace config db =
 
 -- | 'openEmbeddedStore' on a database made by 'embeddedDatabase'.
 openEmbeddedStoreOn
-    :: (GCompare ext, Ord key, Monoid key, Ord slot)
+    :: (GCompare ext, Ord key, Monoid key, Ord slot, Eq hash)
     => Tracer IO EmbedEvent
     -> EmbeddedConfig ext inv slot hash key value
     -> EmbeddedDatabase ext inv slot hash key value
@@ -519,11 +596,15 @@ openEmbeddedStoreOn
         kvOps <- resolve state
         L.runTransaction runner $ do
             tip <- Store.queryTip EmbeddedRollbacks
-            when (isNothing tip)
-                $ Store.armageddonSetup
+            named <- L.query EmbeddedHead ()
+            -- a new store has neither; a store that lost its records
+            -- keeps its head and is refused
+            when (isNothing tip && isNothing named) $ do
+                Store.armageddonSetup
                     EmbeddedRollbacks
                     Sentinel
                     (Just (embeddedNoHash, Nothing))
+                L.insert EmbeddedHead () Sentinel
         rollbackFamily <- case DMap.lookup EmbeddedRollbacks (columns database) of
             Just Column{family} -> pure family
             Nothing -> fail "openEmbeddedStore: no rollback column"
@@ -533,7 +614,6 @@ openEmbeddedStoreOn
                     rollbackFamily
                     (withSentinelPrism slotP)
                     ( embeddedRollbackPrism
-                        slotP
                         hashP
                         keyP
                         valueP
@@ -545,19 +625,27 @@ openEmbeddedStoreOn
                 , storeRead = L.runSpeculation database
                 , storeRollbackTo = \following count target ->
                     L.runTransaction runner $ do
+                        named <- L.query EmbeddedHead ()
                         liftIO
-                            $ obstacle target >>= \case
+                            $ obstacle named target >>= \case
                                 Nothing -> pure ()
+                                Just Astray -> throwIO HeadMismatch
                                 Just Undecodable ->
                                     throwIO
                                         $ UnreadableRollbackRecord "record"
                                 Just Absent ->
                                     throwIO MissingRollbackRecord
-                        Runner.rollbackTo
-                            EmbeddedRollbacks
-                            following
-                            count
-                            target
+                        result@(outcome, _) <-
+                            Runner.rollbackTo
+                                EmbeddedRollbacks
+                                following
+                                count
+                                target
+                        case outcome of
+                            Store.RollbackSucceeded _ ->
+                                L.insert EmbeddedHead () target
+                            Store.RollbackImpossible -> pure ()
+                        pure result
                 , storeKVOnlyOps = kvOps
                 }
       where
@@ -571,62 +659,65 @@ openEmbeddedStoreOn
             fail "openEmbeddedStore: unexpected full mode"
 
 -- | What stops a rollback from being carried out in full.
-data Obstacle = Undecodable | Absent
+data Obstacle = Astray | Undecodable | Absent
 
-{- | Walk the records a rollback to the target would read, from the tip
-down to the target's, and report the first that cannot be decoded or is
-not the one named by the record above it. Running below the target, or
+{- | Check that the newest record is the one the head names, then walk the
+records a rollback to the target would read, from the tip down to the
+target's, and report the first that cannot be decoded or is not of the
+block the record above names as its parent. Running below the target, or
 off the end of the column, means that the target is not stored: the chain
 follower then answers that the rollback is impossible and undoes nothing.
 The walk is over the raw entries with its own iterator, which is destroyed
-whatever happens; nothing in it can raise.
+whatever happens.
 -}
 rollbackObstacle
-    :: (Ord slot)
+    :: (Ord slot, Eq hash)
     => Database IO cf t op
     -> cf
     -> Prism' ByteString (WithSentinel slot)
     -> Prism'
         ByteString
-        (RollbackPoint (EmbeddedInverse slot key value inv) meta)
+        (RollbackPoint (EmbeddedInverse hash key value inv) (Meta hash))
+    -> Maybe (WithSentinel slot)
+    -- ^ The head
     -> WithSentinel slot
     -> IO (Maybe Obstacle)
-rollbackObstacle Database{newIterator} family keyCodec recordCodec target =
-    bracket (newIterator family) (`step` PosDestroy) $ \iterator -> do
-        let walk named = do
-                valid <- isValid iterator
-                if valid
-                    then
-                        entry iterator
-                            >>= maybe
-                                (pure (Just Undecodable))
-                                (visit named)
-                    else pure Nothing
-            visit named (rawKey, rawRecord) =
-                case preview keyCodec rawKey of
-                    Nothing -> pure (Just Undecodable)
-                    Just key
-                        | breaks named key -> pure (Just Absent)
-                        | key < target -> pure Nothing
-                        | otherwise ->
-                            case preview recordCodec rawRecord of
-                                Nothing -> pure (Just Undecodable)
-                                Just RollbackPoint{rpInverses}
-                                    | key == target -> pure Nothing
-                                    | [inverse] <- rpInverses -> do
-                                        step iterator PosPrev
-                                        walk (Just (inversePrevious inverse))
-                                    | otherwise -> pure (Just Absent)
-            -- the record above names the next one down; a difference
-            -- matters unless it only shows that the target is not stored
-            breaks named key =
-                case named of
-                    Nothing -> False
-                    Just previous ->
-                        key /= previous
-                            && (key >= target || previous > target)
-        step iterator PosLast
-        walk Nothing
+rollbackObstacle
+    Database{newIterator}
+    family
+    keyCodec
+    recordCodec
+    named
+    target =
+        bracket (newIterator family) (`step` PosDestroy) $ \iterator -> do
+            let current = do
+                    valid <- isValid iterator
+                    if valid then entry iterator else pure Nothing
+                walk parent =
+                    current >>= maybe (pure Nothing) (visit parent)
+                visit parent (rawKey, rawRecord) =
+                    case preview keyCodec rawKey of
+                        Nothing -> pure (Just Undecodable)
+                        Just key
+                            | key < target -> pure Nothing
+                            | otherwise ->
+                                case preview recordCodec rawRecord of
+                                    Nothing -> pure (Just Undecodable)
+                                    Just record -> link parent key record
+                link parent key RollbackPoint{rpInverses, rpMeta}
+                    | Just hash <- parent
+                    , fmap fst rpMeta /= Just hash =
+                        pure (Just Absent)
+                    | key == target = pure Nothing
+                    | [inverse] <- rpInverses = do
+                        step iterator PosPrev
+                        walk (Just (inverseParent inverse))
+                    | otherwise = pure (Just Absent)
+            step iterator PosLast
+            newest <- current
+            if (newest >>= preview keyCodec . fst) /= named
+                then pure (Just Astray)
+                else walk Nothing
 
 {- | The point of the last block the transaction's snapshot holds. A
 transaction that wrote a block itself must use that block's point.

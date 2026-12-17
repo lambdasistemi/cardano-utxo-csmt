@@ -60,6 +60,9 @@ import Cardano.UTxOCSMT.Application.Database.Embed
     , EmbeddedTransaction
     , embeddedTip
     )
+import Cardano.UTxOCSMT.Application.Database.Implementation.Armageddon
+    ( ArmageddonParams (..)
+    )
 import Cardano.UTxOCSMT.Application.Database.Implementation.AssetKey
     ( AssetId
     , mkAssetId
@@ -79,9 +82,11 @@ import Cardano.UTxOCSMT.Application.Database.Interface
     , WithSentinel (..)
     )
 import Cardano.UTxOCSMT.Application.Run.Config
-    ( assetTreeOps
+    ( armageddonParams
+    , assetTreeOps
     , context
     , decodePoint
+    , slotHash
     )
 import Cardano.UTxOCSMT.Application.UTxOs (unsafeMkTxIn)
 import Cardano.UTxOCSMT.Ouroboros.Types (Point)
@@ -243,11 +248,17 @@ serviceBlock Block{blockNumber, blockCreates, blockSpends} =
            ]
     )
 
+-- | The hash the header of block @n@ names as its parent's.
+parentOf :: Int -> Hash
+parentOf 1 = noHash armageddonParams
+parentOf n = slotHash (point (n - 1))
+
 -- | What the embedded backend receives: also one transaction per output.
 smokeBlock :: Block -> SmokeBlock
 smokeBlock b =
     EmbeddedBlock
         { embeddedSlot = slot
+        , embeddedParent = parentOf (blockNumber b)
         , embeddedOperations = operations
         , embeddedPayload = transactions
         }
@@ -261,7 +272,8 @@ smokeBlock b =
 
 -- | What the embedded backend receives when it has no caller columns.
 plainBlock
-    :: Block -> EmbeddedBlock Point LazyByteString LazyByteString ()
+    :: Block
+    -> EmbeddedBlock Point Hash LazyByteString LazyByteString ()
 plainBlock b = (smokeBlock b){embeddedPayload = ()}
 
 {- | Feed blocks through the chain follower's runner: the first

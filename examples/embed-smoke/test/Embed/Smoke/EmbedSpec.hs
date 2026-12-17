@@ -20,6 +20,7 @@ import Cardano.UTxOCSMT.Application.Database.Embed
     ( EmbeddedBlock (..)
     , EmbeddedColumns (..)
     , EmbeddedStore (..)
+    , HeadMismatch (..)
     , MissingRollbackRecord (..)
     , UnreadableRollbackRecord (..)
     , embeddedBackend
@@ -55,6 +56,7 @@ import Cardano.UTxOCSMT.Application.Run.Config
     , prisms
     , slotHash
     , withRocksDB
+    , withRocksDBFamilies
     )
 import Cardano.UTxOCSMT.Application.Run.Setup (openStore)
 import Cardano.UTxOCSMT.Ouroboros.Types (Point)
@@ -69,7 +71,7 @@ import ChainFollower.Runner
     , processBlock
     , rollbackTo
     )
-import Control.Exception (Exception, SomeException, throwIO, try)
+import Control.Exception (Exception, IOException, throwIO, try)
 import Control.Lens (review)
 import Control.Monad (replicateM_, when)
 import Control.Monad.IO.Class (MonadIO, liftIO)
@@ -90,7 +92,7 @@ import Database.KV.Database
     , Pos (..)
     , QueryIterator (..)
     )
-import Database.RocksDB (DB (..), deleteCF, putCF)
+import Database.RocksDB (ColumnFamily, DB (..), deleteCF, putCF)
 import Embed.Smoke
     ( AddressEntry (..)
     , AddressReads (..)
@@ -125,6 +127,7 @@ import Test.Hspec
     , describe
     , it
     , shouldBe
+    , shouldContain
     , shouldNotBe
     , shouldSatisfy
     )
@@ -542,19 +545,18 @@ spec = do
                 withSmokeDatabase dir $ \db store -> do
                     phase <- freshSmoke store >>= followSmoke store (take 5 chain)
                     removeRecord db 5
-                    -- the follower goes on with block 6, then goes back to 4
-                    followed <-
-                        try @SomeException
-                            (followSmoke store [chain !! 5] phase)
                     before <- observeSmokeState store
-                    result <-
-                        try @SomeException
-                            $ rollBackSmoke store 4
-                            $ either (const phase) id followed
-                    either
-                        (const (pure ()))
-                        (\(r, _) -> fail ("reported " <> show r))
-                        result
+                    -- the follower goes on with block 6: it is refused
+                    followed <- try (followSmoke store [chain !! 5] phase)
+                    case followed of
+                        Left HeadMismatch -> pure ()
+                        Right _ -> fail "block 6 was followed"
+                    observeSmokeState store >>= (`shouldBe` before)
+                    -- and so is going back to 4
+                    result <- try (rollBackSmoke store 4 phase)
+                    case result of
+                        Left HeadMismatch -> pure ()
+                        Right (r, _) -> fail ("reported " <> show r)
                     observeSmokeState store >>= (`shouldBe` before)
 
         it "refuses to roll back when the newest record is lost"
@@ -562,13 +564,12 @@ spec = do
             $ \dir ->
                 withSmokeDatabase dir $ \db store -> do
                     phase <- freshSmoke store >>= followSmoke store chain
-                    before <- observeSmokeState store
                     removeRecord db 6
-                    result <- try @SomeException (rollBackSmoke store 4 phase)
-                    either
-                        (const (pure ()))
-                        (\(r, _) -> fail ("reported " <> show r))
-                        result
+                    before <- observeSmokeState store
+                    result <- try (rollBackSmoke store 4 phase)
+                    case result of
+                        Left HeadMismatch -> pure ()
+                        Right (r, _) -> fail ("reported " <> show r)
                     observeSmokeState store >>= (`shouldBe` before)
 
         it "refuses to roll back past a block the follower skipped"
@@ -581,12 +582,49 @@ spec = do
                         freshSmoke store
                             >>= followSmoke store (take 4 chain <> [chain !! 5])
                     before <- observeSmokeState store
-                    result <- try @SomeException (rollBackSmoke store 3 phase)
-                    either
-                        (const (pure ()))
-                        (\(r, _) -> fail ("reported " <> show r))
-                        result
+                    result <- try (rollBackSmoke store 3 phase)
+                    case result of
+                        Left MissingRollbackRecord -> pure ()
+                        Right (r, _) -> fail ("reported " <> show r)
                     observeSmokeState store >>= (`shouldBe` before)
+
+        it "follows no further after the chain follower's own rollback"
+            $ withSystemTempDirectory "embed-smoke"
+            $ \dir ->
+                smokeAfter dir 5 $ \store phase -> do
+                    -- it removes records and leaves the head where it was
+                    case phase of
+                        InFollowing count following -> do
+                            (result, _) <-
+                                storeWrite store
+                                    $ rollbackTo
+                                        EmbeddedRollbacks
+                                        following
+                                        count
+                                        (Value (point 4))
+                            result `shouldBe` RollbackSucceeded 1
+                        InRestoration _ -> fail "restoring"
+                    before <- observeSmokeState store
+                    followed <- try (followSmoke store [chain !! 4] phase)
+                    case followed of
+                        Left HeadMismatch -> pure ()
+                        Right _ -> fail "the block was followed"
+                    observeSmokeState store >>= (`shouldBe` before)
+
+        it "does not open a store that has no head column"
+            $ withSystemTempDirectory "embed-smoke"
+            $ \dir -> do
+                -- the families of an earlier revision
+                withRocksDBFamilies
+                    dir
+                    ["transactions", "embedded-rollbacks"]
+                    (const (pure ()))
+                opened <- try (withSmokeStore dir (const (pure ())))
+                case opened of
+                    Left (e :: IOException) ->
+                        show e
+                            `shouldContain` "Column family not found: embedded-head"
+                    Right () -> fail "the store opened"
 
         it "answers that a target older than every record cannot be reached"
             $ withSystemTempDirectory "embed-smoke"
@@ -743,6 +781,10 @@ spec = do
                 (observedAddressRoot plain, observedAssetRoot plain)
                     `shouldBe` service
 
+-- | The column family of the rollback records: the one before the head's.
+rollbackFamily :: DB -> ColumnFamily
+rollbackFamily db = columnFamilies db !! (length (columnFamilies db) - 2)
+
 {- | Overwrite the stored rollback record of block @n@ with bytes that are
 not a record.
 -}
@@ -750,7 +792,7 @@ corruptRecord :: DB -> Int -> IO ()
 corruptRecord db n =
     putCF
         db
-        (last (columnFamilies db))
+        (rollbackFamily db)
         (review (withSentinelPrism (slotP prisms)) (Value (point n)))
         "not a record"
 
@@ -780,7 +822,7 @@ removeRecord :: DB -> Int -> IO ()
 removeRecord db n =
     deleteCF
         db
-        (last (columnFamilies db))
+        (rollbackFamily db)
         (review (withSentinelPrism (slotP prisms)) (Value (point n)))
 
 {- | Replace the stored rollback record of block @n@ with a readable record
@@ -790,13 +832,12 @@ emptyRecord :: DB -> Int -> IO ()
 emptyRecord db n =
     putCF
         db
-        (last (columnFamilies db))
+        (rollbackFamily db)
         (review (withSentinelPrism (slotP prisms)) (Value (point n)))
         (review recordPrism (RollbackPoint [] Nothing))
   where
     recordPrism =
         embeddedRollbackPrism
-            (slotP prisms)
             (hashP prisms)
             (keyP prisms)
             (valueP prisms)

@@ -92,8 +92,8 @@ type PlainPhase =
         ColumnFamily
         PlainColumns
         BatchOp
-        (EmbeddedBlock Point LazyByteString LazyByteString ())
-        (EmbeddedInverse Point LazyByteString LazyByteString ())
+        (EmbeddedBlock Point Hash LazyByteString LazyByteString ())
+        (EmbeddedInverse Hash LazyByteString LazyByteString ())
         (Meta Hash)
 
 -- | Open a database for the store, open the store, run the action.
@@ -120,8 +120,8 @@ plainBackend
     -> Init
         IO
         PlainTransaction
-        (EmbeddedBlock Point LazyByteString LazyByteString ())
-        (EmbeddedInverse Point LazyByteString LazyByteString ())
+        (EmbeddedBlock Point Hash LazyByteString LazyByteString ())
+        (EmbeddedInverse Hash LazyByteString LazyByteString ())
         (Meta Hash)
 plainBackend store =
     embeddedBackend
