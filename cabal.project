@@ -8,6 +8,7 @@ index-state:
 
 packages:
   .
+  examples/embed-smoke
 
 repository cardano-haskell-packages
   url: https://chap.intersectmbo.org/

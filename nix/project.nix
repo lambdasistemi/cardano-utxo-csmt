@@ -51,7 +51,10 @@ let
     shell = shell { inherit pkgs; };
     modules = [
       fix-libs
-      ({ lib, ... }: { packages.cardano-utxo-csmt.flags.werror = true; })
+      ({ lib, ... }: {
+        packages.cardano-utxo-csmt.flags.werror = true;
+        packages.cardano-utxo-csmt-embed-smoke.flags.werror = true;
+      })
     ];
     inputMap = { "https://chap.intersectmbo.org/" = CHaP; };
   };
@@ -74,6 +77,8 @@ in {
     project.hsPkgs.cardano-utxo-csmt.components.tests.cardano-utxo-csmt-integration-test;
   packages.e2e-tests =
     project.hsPkgs.cardano-utxo-csmt.components.tests.e2e-tests;
+  packages.embed-smoke-test =
+    project.hsPkgs.cardano-utxo-csmt-embed-smoke.components.tests.embed-smoke-test;
   packages.cardano-utxo-profiled =
     project.hsPkgs.cardano-utxo-csmt.components.exes.cardano-utxo.profiled;
   packages.bench-profiled =

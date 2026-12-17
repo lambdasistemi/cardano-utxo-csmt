@@ -71,7 +71,7 @@
               inherit (project.packages)
                 bench unit-tests database-tests integration-tests e2e-tests
                 cardano-utxo cardano-utxo-swagger cardano-utxo-profiled
-                bench-profiled;
+                bench-profiled embed-smoke-test;
               inherit docker-image docker-image-profiled;
               default = packages.cardano-utxo;
             };
