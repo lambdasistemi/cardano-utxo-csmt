@@ -69,7 +69,7 @@ import ChainFollower.Runner
     , processBlock
     , rollbackTo
     )
-import Control.Exception (Exception, throwIO, try)
+import Control.Exception (Exception, SomeException, throwIO, try)
 import Control.Lens (review)
 import Control.Monad (replicateM_, when)
 import Control.Monad.IO.Class (MonadIO, liftIO)
@@ -534,6 +534,58 @@ spec = do
                     case result of
                         Left MissingRollbackRecord -> pure ()
                         Right (r, _) -> fail ("reported " <> show r)
+                    observeSmokeState store >>= (`shouldBe` before)
+
+        it "refuses to hide a lost record behind the next block"
+            $ withSystemTempDirectory "embed-smoke"
+            $ \dir ->
+                withSmokeDatabase dir $ \db store -> do
+                    phase <- freshSmoke store >>= followSmoke store (take 5 chain)
+                    removeRecord db 5
+                    -- the follower goes on with block 6, then goes back to 4
+                    followed <-
+                        try @SomeException
+                            (followSmoke store [chain !! 5] phase)
+                    before <- observeSmokeState store
+                    result <-
+                        try @SomeException
+                            $ rollBackSmoke store 4
+                            $ either (const phase) id followed
+                    either
+                        (const (pure ()))
+                        (\(r, _) -> fail ("reported " <> show r))
+                        result
+                    observeSmokeState store >>= (`shouldBe` before)
+
+        it "refuses to roll back when the newest record is lost"
+            $ withSystemTempDirectory "embed-smoke"
+            $ \dir ->
+                withSmokeDatabase dir $ \db store -> do
+                    phase <- freshSmoke store >>= followSmoke store chain
+                    before <- observeSmokeState store
+                    removeRecord db 6
+                    result <- try @SomeException (rollBackSmoke store 4 phase)
+                    either
+                        (const (pure ()))
+                        (\(r, _) -> fail ("reported " <> show r))
+                        result
+                    observeSmokeState store >>= (`shouldBe` before)
+
+        it "refuses to roll back past a block the follower skipped"
+            $ withSystemTempDirectory "embed-smoke"
+            $ \dir ->
+                withSmokeStore dir $ \store -> do
+                    -- block 6 names block 5 as its parent; block 5 is never
+                    -- followed
+                    phase <-
+                        freshSmoke store
+                            >>= followSmoke store (take 4 chain <> [chain !! 5])
+                    before <- observeSmokeState store
+                    result <- try @SomeException (rollBackSmoke store 3 phase)
+                    either
+                        (const (pure ()))
+                        (\(r, _) -> fail ("reported " <> show r))
+                        result
                     observeSmokeState store >>= (`shouldBe` before)
 
         it "answers that a target older than every record cannot be reached"
