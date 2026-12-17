@@ -611,6 +611,25 @@ spec = do
                         Right _ -> fail "the block was followed"
                     observeSmokeState store >>= (`shouldBe` before)
 
+        it "follows only one block in a transaction"
+            $ withSystemTempDirectory "embed-smoke"
+            $ \dir ->
+                smokeAfter dir 4 $ \store phase -> do
+                    before <- observeSmokeState store
+                    case phase of
+                        InFollowing _ following -> do
+                            twice <- try $ storeWrite store $ do
+                                (_, _, next) <-
+                                    follow following (smokeBlock (chain !! 4))
+                                (_, _, _) <-
+                                    follow next (smokeBlock (chain !! 5))
+                                pure ()
+                            case twice of
+                                Left HeadMismatch -> pure ()
+                                Right () -> fail "two blocks were followed"
+                        InRestoration _ -> fail "restoring"
+                    observeSmokeState store >>= (`shouldBe` before)
+
         it "does not open a store that has no head column"
             $ withSystemTempDirectory "embed-smoke"
             $ \dir -> do
