@@ -826,7 +826,7 @@ removeRecord db n =
         (review (withSentinelPrism (slotP prisms)) (Value (point n)))
 
 {- | Replace the stored rollback record of block @n@ with a readable record
-that holds no inverse.
+of the same block that holds no inverse.
 -}
 emptyRecord :: DB -> Int -> IO ()
 emptyRecord db n =
@@ -834,7 +834,10 @@ emptyRecord db n =
         db
         (rollbackFamily db)
         (review (withSentinelPrism (slotP prisms)) (Value (point n)))
-        (review recordPrism (RollbackPoint [] Nothing))
+        ( review
+            recordPrism
+            (RollbackPoint [] (Just (slotHash (point n), Nothing)))
+        )
   where
     recordPrism =
         embeddedRollbackPrism
