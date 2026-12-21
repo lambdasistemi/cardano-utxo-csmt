@@ -30,7 +30,7 @@ import Ouroboros.Consensus.Cardano.Block
     )
 import Ouroboros.Consensus.Cardano.Block qualified as Consensus
 import Ouroboros.Consensus.Cardano.Node
-    ( pattern CardanoNodeToClientVersion16
+    ( pattern CardanoNodeToClientVersion19
     , pattern CardanoNodeToNodeVersion2
     )
 import Ouroboros.Consensus.HardFork.Combinator.NetworkVersion
@@ -143,7 +143,7 @@ codecKeepAlive = KeepAlive.codecKeepAlive_v2
 n2cVersion
     :: HardForkNodeToClientVersion
         (ByronBlock : Consensus.CardanoShelleyEras c)
-n2cVersion = CardanoNodeToClientVersion16
+n2cVersion = CardanoNodeToClientVersion19
 
 -- | N2C ChainSync codec — encodes/decodes full blocks (not headers)
 codecChainSyncN2C

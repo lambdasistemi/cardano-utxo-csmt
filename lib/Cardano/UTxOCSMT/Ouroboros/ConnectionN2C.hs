@@ -65,7 +65,7 @@ runLocalNodeApplication epochSlots magic socketPath chainSyncApp =
             (localSnocket ioManager)
             nullNetworkConnectTracers
             ( simpleSingletonVersions
-                NodeToClientV_20
+                NodeToClientV_23
                 NodeToClientVersionData
                     { networkMagic = magic
                     , query = False

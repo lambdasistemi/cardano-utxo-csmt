@@ -9,7 +9,6 @@ import CSMT.Hashes (Hash)
 import Cardano.Chain.Slotting (EpochSlots)
 import Cardano.Node.Client.N2C.ChainSync
     ( Fetched (..)
-    , runChainSyncN2C
     )
 import Cardano.UTxOCSMT.Application.BlockFetch
     ( EventQueueLength
@@ -51,6 +50,9 @@ import Cardano.UTxOCSMT.Application.UTxOs
     )
 import Cardano.UTxOCSMT.Ouroboros.Connection
     ( runNodeApplication
+    )
+import Cardano.UTxOCSMT.Ouroboros.ConnectionN2C
+    ( runLocalNodeApplication
     )
 import Cardano.UTxOCSMT.Ouroboros.Types
     ( Follower (..)
@@ -586,7 +588,7 @@ applicationN2C
                         points
 
             result <-
-                runChainSyncN2C
+                runLocalNodeApplication
                     epochSlots
                     networkMagic'
                     socketPath
