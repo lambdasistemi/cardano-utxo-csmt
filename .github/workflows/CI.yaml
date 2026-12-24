@@ -57,27 +57,30 @@ jobs:
         with:
           name: cardano-utxo-image
           path: output-docker-image
-      - name: Build AppImage
-        run: nix bundle --bundler github:ralismark/nix-appimage .#cardano-utxo -o cardano-utxo.AppImage --quiet
-      - name: Upload appImage artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: cardano-utxo-appImage
-          path: cardano-utxo.AppImage
-      - name: Build rpm artifact
-        run: nix bundle --bundler github:NixOS/bundlers#toRPM .#cardano-utxo -o cardano-utxo.rpm --quiet
-      - name: Upload rpm artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: cardano-utxo-rpm
-          path: cardano-utxo.rpm
-      - name: Build deb artifact
-        run: nix bundle --bundler github:NixOS/bundlers#toDEB .#cardano-utxo -o cardano-utxo.deb --quiet
-      - name: Upload deb artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: cardano-utxo-deb
-          path: cardano-utxo.deb
+
+  # ---------------------------------------------------------------------------
+  # The AppImage, DEB and RPM: built and installed as a release would, and
+  # published nowhere
+  # ---------------------------------------------------------------------------
+  linux:
+    name: linux
+    needs: build-gate
+    permissions:
+      contents: write
+    uses: paolino/dev-assets/.github/workflows/linux-packages.yml@f0b6965054349ee866e4a1261efd378594382058
+    with:
+      programs: |
+        [{"name": "cardano-utxo",
+          "release-output": "linux-release-artifacts",
+          "dev-output": "linux-dev-release-artifacts",
+          "smoke-args": "--help",
+          "usage-grep": "--socket-path",
+          "earlier-name": "cardano-utxo-csmt-exe-cardano-utxo",
+          "earlier-version": "0.0.1"}]
+      mode: dev-linux
+      version-command: sed -n 's/^version:[[:space:]]*//p' cardano-utxo-csmt.cabal
+    secrets:
+      CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
   # ---------------------------------------------------------------------------
   # Tests & checks (all need build-gate)
