@@ -72,9 +72,8 @@ the full data flow and the database schema in
 
 ## Install
 
-The service is distributed as a Nix flake. Pre-built artifacts (Docker
-image, AppImage, RPM, DEB, and platform tarballs) are produced by CI and
-attached to GitHub releases.
+The service is distributed as a Nix flake. The CI of each pull request builds
+a Docker image, an AppImage, a DEB and an RPM; no release publishes them yet.
 
 ```bash
 # Run directly from the flake (recommended)

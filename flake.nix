@@ -12,6 +12,8 @@
     flake-parts.url = "github:hercules-ci/flake-parts";
     mkdocs.url = "github:paolino/dev-assets?dir=mkdocs";
     asciinema.url = "github:paolino/dev-assets?dir=asciinema";
+    # the commit is in flake.lock; Dependabot moves it, with the workflow's pin
+    dev-assets.url = "github:paolino/dev-assets";
     cardano-cli.url = "github:IntersectMBO/cardano-cli";
     cardano-node.url = "github:IntersectMBO/cardano-node/10.7.1";
     iohkNix = {
@@ -66,6 +68,40 @@
               };
             };
 
+            # the AppImage, DEB and RPM of paolino/dev-assets; the DEB and the
+            # RPM install under /opt/cardano-utxo, writable by root alone
+            linux = pkgs.lib.optionalAttrs (system == "x86_64-linux") (let
+              cabalVersion = let
+                line = builtins.head
+                  (builtins.filter (pkgs.lib.hasPrefix "version:")
+                    (pkgs.lib.splitString "\n"
+                      (builtins.readFile ./cardano-utxo-csmt.cabal)));
+              in builtins.head
+              (builtins.match "version:[[:space:]]*([0-9.]+).*" line);
+              artifacts = artifactVersion:
+                inputs.dev-assets.lib.mkLinuxArtifacts {
+                  inherit pkgs system artifactVersion;
+                  inherit (inputs.dev-assets.inputs) bundlers;
+                  version = cabalVersion;
+                  executableName = "cardano-utxo";
+                  glibcPackage = project.packages.cardano-utxo;
+                };
+              smoke = inputs.dev-assets.lib.mkLinuxArtifactSmoke {
+                inherit pkgs system;
+                artifacts = [ "appimage" "deb" "rpm" ];
+              };
+            in {
+              packages = {
+                linux-release-artifacts = artifacts cabalVersion;
+                linux-dev-release-artifacts =
+                  artifacts "${cabalVersion}-${version}";
+              };
+              apps.linux-artifact-smoke = {
+                type = "app";
+                program = "${smoke}/bin/linux-artifact-smoke";
+              };
+            });
+
           in rec {
             packages = {
               inherit (project.packages)
@@ -74,12 +110,13 @@
                 bench-profiled embed-smoke-test;
               inherit docker-image docker-image-profiled;
               default = packages.cardano-utxo;
-            };
+            } // (linux.packages or { });
+            apps = linux.apps or { };
             inherit (project) devShells;
           };
       };
     in {
-      inherit (parts) packages devShells;
+      inherit (parts) packages devShells apps;
       inherit version;
     };
 
