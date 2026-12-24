@@ -75,6 +75,7 @@ jobs:
           "dev-output": "linux-dev-release-artifacts",
           "smoke-args": "--help",
           "usage-grep": "--socket-path",
+          "earlier-name": "cardano-utxo-csmt-exe-cardano-utxo",
           "earlier-version": "0.0.1"}]
       mode: dev-linux
       version-command: sed -n 's/^version:[[:space:]]*//p' cardano-utxo-csmt.cabal
