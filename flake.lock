@@ -490,11 +490,11 @@
         "nixpkgs": "nixpkgs_5"
       },
       "locked": {
-        "lastModified": 1798115414,
-        "narHash": "sha256-OazfOFVETK2ZPSYRm1JcvgYQnTwshI9hDtQuLrckbM0=",
+        "lastModified": 1798119791,
+        "narHash": "sha256-rUzV/eB0VTjJuIYKz/q3NaJoOjrfnC0/JFstlQRJsMs=",
         "owner": "paolino",
         "repo": "dev-assets",
-        "rev": "f0b6965054349ee866e4a1261efd378594382058",
+        "rev": "07abcd52942737fd66999bc1516af5f4c665a31f",
         "type": "github"
       },
       "original": {

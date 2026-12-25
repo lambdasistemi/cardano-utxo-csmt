@@ -67,7 +67,7 @@ jobs:
     needs: build-gate
     permissions:
       contents: write
-    uses: paolino/dev-assets/.github/workflows/linux-packages.yml@f0b6965054349ee866e4a1261efd378594382058
+    uses: paolino/dev-assets/.github/workflows/linux-packages.yml@07abcd52942737fd66999bc1516af5f4c665a31f
     with:
       programs: |
         [{"name": "cardano-utxo",
